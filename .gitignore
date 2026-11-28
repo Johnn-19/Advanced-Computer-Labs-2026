@@ -1,0 +1,8 @@
+.env
+config.txt
+.streamlit/secrets.toml
+logs/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
