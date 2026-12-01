@@ -59,8 +59,10 @@ def run_template(intent: str, slots: dict) -> dict:
     # Pass values separately from the query text. Let database errors propagate
     # so callers can distinguish a failed lookup from a successful one with no rows.
     rows = run_query(cypher, params)
-    # Keep the response fields stable for the router and retrieval trace.
-    # This query returns counts, so there is no node-and-edge payload to draw.
+    # Only templates that return graph facts define a builder. Reuse the same
+    # records for the graph and the answer so the retrieval trace stays consistent.
+    graph_builder = template.get("graph_builder")
+    subgraph = graph_builder(rows) if graph_builder and rows else None
     return {
         "template": intent,
         "cypher": cypher,
@@ -68,7 +70,7 @@ def run_template(intent: str, slots: dict) -> dict:
         "rows": rows,
         "empty": not rows,
         "scope": template["scope"],
-        "graph": None,
+        "graph": subgraph,
     }
 
 
