@@ -46,6 +46,18 @@ def run_template(intent: str, slots: dict) -> dict:
 
     # A missing entity belongs in the clarification flow. Raise here so an
     # incomplete request cannot reach Neo4j or be mistaken for an empty result.
+    # Two historical intents share labels but use different shapes of resolved slots.
+    # Keep variant names visible in the retrieval trace for debugging.
+    template_name = intent
+    variant = None
+    if intent == "qualifying_grid" and slots.get("race_id") is None:
+        variant = "driver"
+    if intent == "season_history" and slots.get("year_to") is not None and slots.get("year_to") != slots.get("year_from"):
+        variant = "changes"
+    if variant:
+        template = template["variants"][variant]
+        template_name = f"{intent}.{variant}"
+
     required_slots = template["required_slots"]
     missing = [name for name in required_slots if slots.get(name) is None]
     if missing:
@@ -64,7 +76,7 @@ def run_template(intent: str, slots: dict) -> dict:
     graph_builder = template.get("graph_builder")
     subgraph = graph_builder(rows) if graph_builder and rows else None
     return {
-        "template": intent,
+        "template": template_name,
         "cypher": cypher,
         "params": params,
         "rows": rows,
@@ -92,3 +104,23 @@ if __name__ == "__main__":
         {"surname": "Leclerc", "year": 2022},
     )
     print(rows)
+
+def prediction_facts(race_date: str, driver_id: int, circuit_id: int, constructor_id: int) -> dict:
+    """Read supporting facts for an explanation, with a strict date cutoff."""
+    from retrieval.history_queries import PRIOR_CONSTRUCTOR, PRIOR_DRIVER_CIRCUIT
+
+    driver = run_query(PRIOR_DRIVER_CIRCUIT, {
+        "race_date": race_date, "driver_id": driver_id, "circuit_id": circuit_id,
+    })
+    constructor = run_query(PRIOR_CONSTRUCTOR, {
+        "race_date": race_date, "constructor_id": constructor_id,
+    })
+    return {"driver_at_circuit": driver[0] if driver else None,
+            "constructor_recent": constructor[0] if constructor and constructor[0]["Races"] else None}
+
+
+def actual_finish(race_id: int, driver_id: int) -> dict | None:
+    """Look up the actual result for display in its own separate request."""
+    from retrieval.history_queries import ACTUAL_FINISH
+    rows = run_query(ACTUAL_FINISH, {"race_id": race_id, "driver_id": driver_id})
+    return rows[0] if rows else None

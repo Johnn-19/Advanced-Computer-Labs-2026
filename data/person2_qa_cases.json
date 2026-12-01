@@ -1,0 +1,500 @@
+[
+  {
+    "id": "p2-01",
+    "question": "How many podiums did Leclerc get in 2022?",
+    "intent": "driver_season_stats",
+    "slots": {
+      "driver_id": 844,
+      "year_from": 2022,
+      "year_to": 2022
+    },
+    "expect": "result",
+    "check_field": "Podiums"
+  },
+  {
+    "id": "p2-02",
+    "question": "How many Grand Prix points did Hamilton get in 2021?",
+    "intent": "driver_season_stats",
+    "slots": {
+      "driver_id": 1,
+      "year_from": 2021,
+      "year_to": 2021
+    },
+    "expect": "result",
+    "check_field": "Points"
+  },
+  {
+    "id": "p2-03",
+    "question": "How many races did Bottas enter in 2024?",
+    "intent": "driver_season_stats",
+    "slots": {
+      "driver_id": 822,
+      "year_from": 2024,
+      "year_to": 2024
+    },
+    "expect": "result",
+    "check_field": "Races"
+  },
+  {
+    "id": "p2-04",
+    "question": "What was Leclerc's average finish in 2022?",
+    "intent": "driver_season_stats",
+    "slots": {
+      "driver_id": 844,
+      "year_from": 2022,
+      "year_to": 2022
+    },
+    "expect": "result",
+    "check_field": "Avg_Finish"
+  },
+  {
+    "id": "p2-05",
+    "question": "How many times did Hamilton win at Silverstone before 2020?",
+    "intent": "driver_circuit_record",
+    "slots": {
+      "driver_id": 1,
+      "circuit_id": 9,
+      "year_to": 2019
+    },
+    "expect": "result",
+    "check_field": "Wins"
+  },
+  {
+    "id": "p2-06",
+    "question": "How many starts did Hamilton make at Silverstone in 2020?",
+    "intent": "driver_circuit_record",
+    "slots": {
+      "driver_id": 1,
+      "circuit_id": 9,
+      "year_from": 2020,
+      "year_to": 2020
+    },
+    "expect": "result",
+    "check_field": "Starts"
+  },
+  {
+    "id": "p2-07",
+    "question": "What is Norris's average finish at Silverstone?",
+    "intent": "driver_circuit_record",
+    "slots": {
+      "driver_id": 846,
+      "circuit_id": 9
+    },
+    "expect": "result",
+    "check_field": "Avg_Finish"
+  },
+  {
+    "id": "p2-08",
+    "question": "How many Silverstone podiums has Hamilton had since 2020?",
+    "intent": "driver_circuit_record",
+    "slots": {
+      "driver_id": 1,
+      "circuit_id": 9,
+      "year_from": 2020
+    },
+    "expect": "result",
+    "check_field": "Podiums"
+  },
+  {
+    "id": "p2-09",
+    "question": "How reliable was Mercedes between 2014 and 2021?",
+    "intent": "constructor_performance",
+    "slots": {
+      "constructor_id": 131,
+      "year_from": 2014,
+      "year_to": 2021
+    },
+    "expect": "result",
+    "check_field": "Reliability"
+  },
+  {
+    "id": "p2-10",
+    "question": "How many classified Ferrari results were there in 2022?",
+    "intent": "constructor_performance",
+    "slots": {
+      "constructor_id": 6,
+      "year_from": 2022,
+      "year_to": 2022
+    },
+    "expect": "result",
+    "check_field": "Classified"
+  },
+  {
+    "id": "p2-11",
+    "question": "How many Grands Prix did Red Bull win in 2023?",
+    "intent": "constructor_performance",
+    "slots": {
+      "constructor_id": 9,
+      "year_from": 2023,
+      "year_to": 2023
+    },
+    "expect": "result",
+    "check_field": "Wins"
+  },
+  {
+    "id": "p2-12",
+    "question": "How many driver GP points did Mercedes score in 2021?",
+    "intent": "constructor_performance",
+    "slots": {
+      "constructor_id": 131,
+      "year_from": 2021,
+      "year_to": 2021
+    },
+    "expect": "result",
+    "check_field": "Points"
+  },
+  {
+    "id": "p2-13",
+    "question": "Who finished ahead more often, Hamilton or Bottas at Mercedes?",
+    "intent": "head_to_head",
+    "slots": {
+      "driver_id": 1,
+      "driver2_id": 822,
+      "constructor_id": 131
+    },
+    "expect": "result",
+    "check_field": "Driver1_Ahead"
+  },
+  {
+    "id": "p2-14",
+    "question": "How many races did Norris and Ricciardo share as teammates?",
+    "intent": "head_to_head",
+    "slots": {
+      "driver_id": 846,
+      "driver2_id": 817
+    },
+    "expect": "result",
+    "check_field": "Shared_Races"
+  },
+  {
+    "id": "p2-15",
+    "question": "Did Hamilton and Bottas ever tie at Mercedes?",
+    "intent": "head_to_head",
+    "slots": {
+      "driver_id": 1,
+      "driver2_id": 822,
+      "constructor_id": 131
+    },
+    "expect": "result",
+    "check_field": "Ties"
+  },
+  {
+    "id": "p2-16",
+    "question": "Show me recent examples of Hamilton and Bottas racing on the same team.",
+    "intent": "head_to_head",
+    "slots": {
+      "driver_id": 1,
+      "driver2_id": 822,
+      "constructor_id": 131
+    },
+    "expect": "result",
+    "check_field": "Examples"
+  },
+  {
+    "id": "p2-17",
+    "question": "Who won the 2019 German Grand Prix?",
+    "intent": "race_result",
+    "slots": {
+      "race_id": 1020
+    },
+    "expect": "result",
+    "check_field": "Position"
+  },
+  {
+    "id": "p2-18",
+    "question": "Who was on the podium in the 2023 Italian Grand Prix?",
+    "intent": "race_result",
+    "slots": {
+      "race_id": 1112
+    },
+    "expect": "result",
+    "check_field": "Driver"
+  },
+  {
+    "id": "p2-19",
+    "question": "Which teams were represented on the 2024 Miami podium?",
+    "intent": "race_result",
+    "slots": {
+      "race_id": 1126
+    },
+    "expect": "result",
+    "check_field": "Constructor"
+  },
+  {
+    "id": "p2-20",
+    "question": "Where did the 2023 Italian Grand Prix winner start?",
+    "intent": "race_result",
+    "slots": {
+      "race_id": 1112
+    },
+    "expect": "result",
+    "check_field": "Grid"
+  },
+  {
+    "id": "p2-21",
+    "question": "Who gained the most places from the grid in the 2021 Italian Grand Prix?",
+    "intent": "qualifying_grid",
+    "slots": {
+      "race_id": 1065
+    },
+    "expect": "result",
+    "check_field": "Places_Gained"
+  },
+  {
+    "id": "p2-22",
+    "question": "Who qualified first for the 2023 Qatar Grand Prix?",
+    "intent": "qualifying_grid",
+    "slots": {
+      "race_id": 1115
+    },
+    "expect": "result",
+    "check_field": "Qualifying"
+  },
+  {
+    "id": "p2-23",
+    "question": "How many poles did Leclerc take in 2022?",
+    "intent": "qualifying_grid",
+    "slots": {
+      "driver_id": 844,
+      "year_from": 2022,
+      "year_to": 2022
+    },
+    "expect": "result",
+    "check_field": "Poles"
+  },
+  {
+    "id": "p2-24",
+    "question": "How often did Norris reach Q3 in 2024?",
+    "intent": "qualifying_grid",
+    "slots": {
+      "driver_id": 846,
+      "year_from": 2024,
+      "year_to": 2024
+    },
+    "expect": "result",
+    "check_field": "Q3_Appearances"
+  },
+  {
+    "id": "p2-25",
+    "question": "What was the fastest pit stop in the 2023 Qatar Grand Prix?",
+    "intent": "pit_stops",
+    "slots": {
+      "race_id": 1115
+    },
+    "expect": "result",
+    "check_field": "Fastest_Seconds"
+  },
+  {
+    "id": "p2-26",
+    "question": "How many stops did Verstappen make in the 2023 Qatar Grand Prix?",
+    "intent": "pit_stops",
+    "slots": {
+      "race_id": 1115,
+      "driver_id": 830
+    },
+    "expect": "result",
+    "check_field": "Stops"
+  },
+  {
+    "id": "p2-27",
+    "question": "On which lap did Norris make his fastest stop in Qatar in 2023?",
+    "intent": "pit_stops",
+    "slots": {
+      "race_id": 1115,
+      "driver_id": 846
+    },
+    "expect": "result",
+    "check_field": "Fastest_Lap"
+  },
+  {
+    "id": "p2-28",
+    "question": "What was the average pit-lane stop time for each driver in Qatar 2023?",
+    "intent": "pit_stops",
+    "slots": {
+      "race_id": 1115
+    },
+    "expect": "result",
+    "check_field": "Average_Seconds"
+  },
+  {
+    "id": "p2-29",
+    "question": "Who led 2021 on Grand Prix points?",
+    "intent": "season_history",
+    "slots": {
+      "year_from": 2021,
+      "year_to": 2021
+    },
+    "expect": "result",
+    "check_field": "Points_Leader"
+  },
+  {
+    "id": "p2-30",
+    "question": "How many distinct drivers had result entries in 2022?",
+    "intent": "season_history",
+    "slots": {
+      "year_from": 2022
+    },
+    "expect": "result",
+    "check_field": "Drivers"
+  },
+  {
+    "id": "p2-31",
+    "question": "Show the top five drivers by Grand Prix points in 2021.",
+    "intent": "season_history",
+    "slots": {
+      "year_from": 2021
+    },
+    "expect": "result",
+    "check_field": "Leaderboard"
+  },
+  {
+    "id": "p2-32",
+    "question": "Which drivers changed their primary team from 2020 to 2021?",
+    "intent": "season_history",
+    "slots": {
+      "year_from": 2020,
+      "year_to": 2021
+    },
+    "expect": "result",
+    "check_field": "Changes"
+  },
+  {
+    "id": "p2-33",
+    "question": "Where is Silverstone located?",
+    "intent": "circuit_info",
+    "slots": {
+      "circuit_id": 9
+    },
+    "expect": "result",
+    "check_field": "City"
+  },
+  {
+    "id": "p2-34",
+    "question": "How many races were held at Monza?",
+    "intent": "circuit_info",
+    "slots": {
+      "circuit_id": 14
+    },
+    "expect": "result",
+    "check_field": "Races"
+  },
+  {
+    "id": "p2-35",
+    "question": "What was the first year the Monaco circuit hosted a race in the data?",
+    "intent": "circuit_info",
+    "slots": {
+      "circuit_id": 6
+    },
+    "expect": "result",
+    "check_field": "First_Year"
+  },
+  {
+    "id": "p2-36",
+    "question": "What are the latest races held at Silverstone?",
+    "intent": "circuit_info",
+    "slots": {
+      "circuit_id": 9
+    },
+    "expect": "result",
+    "check_field": "Recent_Races"
+  },
+  {
+    "id": "p2-37",
+    "question": "What share of Silverstone pole starters made the podium after 2019?",
+    "intent": "front_row_conversion",
+    "slots": {
+      "circuit_id": 9,
+      "year_from": 2020
+    },
+    "expect": "result",
+    "check_field": "Conversion_Rate"
+  },
+  {
+    "id": "p2-38",
+    "question": "How many grid P2 starts are recorded at Monaco?",
+    "intent": "front_row_conversion",
+    "slots": {
+      "circuit_id": 6
+    },
+    "expect": "result",
+    "check_field": "Starts"
+  },
+  {
+    "id": "p2-39",
+    "question": "How many P1 and P2 starters converted to podiums at Monza in 2021?",
+    "intent": "front_row_conversion",
+    "slots": {
+      "circuit_id": 14,
+      "year_from": 2021,
+      "year_to": 2021
+    },
+    "expect": "result",
+    "check_field": "Podiums"
+  },
+  {
+    "id": "p2-40",
+    "question": "Did pole or P2 convert more often at Silverstone from 2020 to 2022?",
+    "intent": "front_row_conversion",
+    "slots": {
+      "circuit_id": 9,
+      "year_from": 2020,
+      "year_to": 2022
+    },
+    "expect": "result",
+    "check_field": "Grid"
+  },
+  {
+    "id": "p2-41",
+    "question": "And in 2020?",
+    "intent": "driver_season_stats",
+    "slots": {
+      "driver_id": 844,
+      "year_from": 2020,
+      "year_to": 2020
+    },
+    "expect": "result",
+    "check_field": "Podiums",
+    "history": [
+      "How many podiums did Leclerc get in 2022?"
+    ]
+  },
+  {
+    "id": "p2-42",
+    "question": "How many podiums did Schumacher get in 2001?",
+    "intent": "driver_season_stats",
+    "slots": {
+      "year_from": 2001,
+      "year_to": 2001
+    },
+    "expect": "clarify"
+  },
+  {
+    "id": "p2-43",
+    "question": "How many wins did Hamilton have at Silverstone in 1950?",
+    "intent": "driver_circuit_record",
+    "slots": {
+      "driver_id": 1,
+      "circuit_id": 9,
+      "year_from": 1950,
+      "year_to": 1950
+    },
+    "expect": "empty"
+  },
+  {
+    "id": "p2-44",
+    "question": "What tyres did Verstappen use in Abu Dhabi?",
+    "intent": "out_of_scope",
+    "slots": {},
+    "expect": "refusal"
+  },
+  {
+    "id": "p2-45",
+    "question": "Predict Perez at the 2023 Italian Grand Prix.",
+    "intent": "podium_prediction",
+    "slots": {
+      "driver_id": 815,
+      "race_id": 1112
+    },
+    "expect": "prediction"
+  }
+]

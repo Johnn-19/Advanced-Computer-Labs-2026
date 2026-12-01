@@ -1,6 +1,7 @@
 """Read-only Cypher templates for Milestone 3."""
 
-from retrieval.subgraphs import build_race_podium_graph
+from retrieval import history_queries as extra
+from retrieval.subgraphs import build_head_to_head_graph, build_race_podium_graph
 
 # Entity extraction resolves the name to a driver ID before this query runs.
 # The pattern follows Driver <- Result -> Race -> Season. The season filter
@@ -14,11 +15,14 @@ MATCH (driver:Driver {driverId: $driver_id})
       <-[:BY_DRIVER]-(result:Result)
       -[:FOR_RACE]->(race:Race)-[:IN_SEASON]->(season:Season)
 WHERE season.year >= $year_from AND season.year <= $year_to
+WITH driver, race, sum(result.points) AS race_points,
+     min(result.positionOrder) AS finish_order,
+     max(CASE WHEN result.position = 1 THEN 1 ELSE 0 END) AS won,
+     max(CASE WHEN result.position <= 3 THEN 1 ELSE 0 END) AS podium
 RETURN driver.forename + ' ' + driver.surname AS Driver,
-       count(DISTINCT race) AS Races,
-       sum(result.points) AS Points,
-       count(DISTINCT CASE WHEN result.position = 1 THEN race END) AS Wins,
-       count(DISTINCT CASE WHEN result.position <= 3 THEN race END) AS Podiums
+       count(race) AS Races, sum(race_points) AS Points,
+       sum(won) AS Wins, sum(podium) AS Podiums,
+       round(avg(finish_order), 2) AS Avg_Finish
 """
 
 # Race carries the year directly, so circuit history needs no extra Season hop.
@@ -93,7 +97,7 @@ TEMPLATES = {
     "driver_season_stats": {
         "cypher": DRIVER_SEASON_STATS,
         "required_slots": ("driver_id", "year_from", "year_to"),
-        "scope": "Grand Prix points only; sprints excluded; seasons 1950-2024.",
+        "scope": "Grand Prix points only; sprints excluded. Average uses the best recorded finish order per race, including retirements.",
     },
     "driver_circuit_record": {
         "cypher": DRIVER_CIRCUIT_RECORD,
@@ -106,3 +110,59 @@ TEMPLATES = {
         ),
     },
 }
+
+# Variants use the router's existing slots instead of introducing new intent names.
+# The same seven result fields are returned for every variant.
+TEMPLATES.update({
+    "head_to_head": {
+        "cypher": extra.HEAD_TO_HEAD,
+        "required_slots": ("driver_id", "driver2_id"),
+        "optional_slots": ("constructor_id", "year_from", "year_to"),
+        "scope": "Same constructor and race. Compares recorded finishing order; examples show up to three recent shared races per team.",
+        "graph_builder": build_head_to_head_graph,
+    },
+    "constructor_performance": {
+        "cypher": extra.CONSTRUCTOR_PERFORMANCE,
+        "required_slots": ("constructor_id",),
+        "optional_slots": ("year_from", "year_to"),
+        "scope": "Reliability is classified finishes per result entry. Points sum credited driver Grand Prix points; sprints and official constructor adjustments are excluded.",
+    },
+    "qualifying_grid": {
+        "cypher": extra.QUALIFYING_RACE,
+        "required_slots": ("race_id",),
+        "scope": "Qualifying order and final grid are separate. Place gains are shown for numbered grid starts with a classified finish.",
+        "variants": {"driver": {
+            "cypher": extra.QUALIFYING_DRIVER,
+            "required_slots": ("driver_id", "year_from", "year_to"),
+            "scope": "Recorded qualifying only. Q3 appearances count recorded Q3 times.",
+        }},
+    },
+    "pit_stops": {
+        "cypher": extra.PIT_STOPS,
+        "required_slots": ("race_id",),
+        "optional_slots": ("driver_id",),
+        "scope": "Recorded pit-lane durations in seconds; pit-stop data starts in 2011.",
+    },
+    "season_history": {
+        "cypher": extra.SEASON_HISTORY,
+        "required_slots": ("year_from",),
+        "scope": "Grand Prix result points only; the points leader may differ from the official championship winner.",
+        "variants": {"changes": {
+            "cypher": extra.CONSTRUCTOR_CHANGES,
+            "required_slots": ("year_from", "year_to"),
+            "scope": "Primary constructor is most entries, then lowest constructor ID. Both years must have entries for the driver. Renames can count as changes.",
+        }},
+    },
+    "circuit_info": {
+        "cypher": extra.CIRCUIT_INFO,
+        "required_slots": ("circuit_id",),
+        "optional_slots": ("year_from", "year_to"),
+        "scope": "Circuit location and races from the archive. Shows up to 10 most recent matching races.",
+    },
+    "front_row_conversion": {
+        "cypher": extra.FRONT_ROW_CONVERSION,
+        "required_slots": ("circuit_id",),
+        "optional_slots": ("year_from", "year_to"),
+        "scope": "Historical podiums per driver-race from actual starting grid P1 or P2, excluding non-start statuses.",
+    },
+})

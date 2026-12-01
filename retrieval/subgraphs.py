@@ -53,3 +53,30 @@ def build_race_podium_graph(rows: list[dict]) -> dict:
         for source, kind, target in edges
     ]
     return {"nodes": list(nodes.values()), "edges": list(edges.values()), "statements": statements}
+
+
+def build_head_to_head_graph(rows: list[dict]) -> dict:
+    """Show bounded examples from the same results used for teammate totals."""
+    nodes = {}
+    edges = {}
+
+    def node(kind, value, label):
+        key = f"{kind}:{value}"
+        nodes.setdefault(key, {"id": key, "type": kind, "label": label, "properties": {}})
+        return key
+
+    for row in rows:
+        for sample in row["Examples"]:
+            race = node("Race", sample["Race_ID"], f'{sample["Year"]} {sample["Race"]}')
+            team = node("Constructor", sample["Constructor_ID"], row["Constructor"])
+            for index, suffix in ((1, ""), (2, "2")):
+                driver = node("Driver", sample[f"Driver{suffix}_ID"], row[f"Driver{index}"])
+                result = node("Result", sample[f"Result{suffix}_ID"], f'{row[f"Driver{index}"]} P{sample[f"Finish{index}"]}')
+                for kind, target in (("FOR_RACE", race), ("BY_DRIVER", driver), ("FOR_CONSTRUCTOR", team)):
+                    edges.setdefault((result, kind, target), {"source": result, "type": kind, "target": target})
+    statements = [
+        f'({nodes[source]["type"]} {nodes[source]["label"]})-[:{kind}]->'
+        f'({nodes[target]["type"]} {nodes[target]["label"]})'
+        for source, kind, target in edges
+    ]
+    return {"nodes": list(nodes.values()), "edges": list(edges.values()), "statements": statements}
