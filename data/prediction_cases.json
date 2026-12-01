@@ -1,0 +1,44 @@
+[
+  {
+    "race_id": 1112,
+    "driver_id": 815,
+    "name": "Sergio Perez at 2023 Italy",
+    "proba": 0.3408,
+    "label": "Podium"
+  },
+  {
+    "race_id": 1112,
+    "driver_id": 830,
+    "name": "Max Verstappen at 2023 Italy",
+    "proba": 0.8633,
+    "label": "Podium"
+  },
+  {
+    "race_id": 1112,
+    "driver_id": 1,
+    "name": "Lewis Hamilton at 2023 Italy",
+    "proba": 0.0963,
+    "label": "No podium"
+  },
+  {
+    "race_id": 1112,
+    "driver_id": 840,
+    "name": "Lance Stroll at 2023 Italy",
+    "proba": 0.0491,
+    "label": "No podium"
+  },
+  {
+    "race_id": 1144,
+    "driver_id": 862,
+    "name": "Jack Doohan at 2024 Abu Dhabi",
+    "proba": 0.0041,
+    "label": "No podium"
+  },
+  {
+    "race_id": 1144,
+    "driver_id": 4,
+    "name": "Fernando Alonso at 2024 Abu Dhabi",
+    "proba": 0.0083,
+    "label": "No podium"
+  }
+]
