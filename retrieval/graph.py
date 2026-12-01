@@ -51,8 +51,10 @@ def run_template(intent: str, slots: dict) -> dict:
     if missing:
         raise ValueError(f"Missing query parameters: {', '.join(missing)}")
 
-    # The session cache can contain entities unrelated to this query.
-    params = {name: slots[name] for name in required_slots}
+    # Bind only slots declared by this template. Neo4j still needs a binding
+    # for an omitted optional parameter, so .get() supplies null for that slot.
+    optional_slots = template.get("optional_slots", ())
+    params = {name: slots.get(name) for name in (*required_slots, *optional_slots)}
     cypher = template["cypher"]
     # Pass values separately from the query text. Let database errors propagate
     # so callers can distinguish a failed lookup from a successful one with no rows.
