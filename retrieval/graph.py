@@ -35,6 +35,41 @@ def run_query(cypher, params=None):
     return [record.data() for record in records]
 
 
+def run_template(intent: str, slots: dict) -> dict:
+    """Run a named Cypher template using the resolved entity slots."""
+    from retrieval.templates import TEMPLATES
+
+    # The router supplies an intent label. We only run Cypher from our registry.
+    template = TEMPLATES.get(intent)
+    if template is None:
+        raise ValueError(f"Unsupported retrieval intent: {intent}")
+
+    # A missing entity belongs in the clarification flow. Raise here so an
+    # incomplete request cannot reach Neo4j or be mistaken for an empty result.
+    required_slots = template["required_slots"]
+    missing = [name for name in required_slots if slots.get(name) is None]
+    if missing:
+        raise ValueError(f"Missing query parameters: {', '.join(missing)}")
+
+    # The session cache can contain entities unrelated to this query.
+    params = {name: slots[name] for name in required_slots}
+    cypher = template["cypher"]
+    # Pass values separately from the query text. Let database errors propagate
+    # so callers can distinguish a failed lookup from a successful one with no rows.
+    rows = run_query(cypher, params)
+    # Keep the response fields stable for the router and retrieval trace.
+    # This query returns counts, so there is no node-and-edge payload to draw.
+    return {
+        "template": intent,
+        "cypher": cypher,
+        "params": params,
+        "rows": rows,
+        "empty": not rows,
+        "scope": template["scope"],
+        "graph": None,
+    }
+
+
 if __name__ == "__main__":
     print("Nodes:", run_query("MATCH (n) RETURN count(n) AS n")[0]["n"], "(expected 51113)")
     print("Relationships:", run_query("MATCH ()-[r]->() RETURN count(r) AS n")[0]["n"], "(expected 163510)")
