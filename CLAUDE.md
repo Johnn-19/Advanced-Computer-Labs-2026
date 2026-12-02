@@ -103,7 +103,12 @@ docs/                       project documentation (imported below)
 - [x] `.venv` + `requirements.txt` (pinned sklearn/shap)
 - [x] `retrieval/graph.py` connectivity check passed (51,113 nodes / 163,510 rels; Leclerc 2022: 22 races, 291.0 pts, 3 wins, 11 podiums)
 - [ ] LLM API keys obtained, `.env` filled
-- [ ] Interfaces agreed (see `docs/architecture_and_plan.md`)
+- [x] Interfaces agreed (see `docs/architecture_and_plan.md`; exact contract in `docs/person1_interface.md`)
+- [x] **Person 1 done and merged** (PR #1): `preprocessing/` (rules + embedding + hybrid classifiers,
+      entity extraction, session cache / follow-ups / clarifications), `pipeline.py` (`handle_message()`),
+      `data/intent_examples.json`, `data/intent_test.csv` (66), `data/qa_test.json` (38), `eval/eval_intent.py`
+      (rules 84.8% / embed 89.4% / hybrid 93.9%, hybrid deployed), `eval/eval_preprocessing.py` (38/38),
+      `python -m preprocessing.selftest` (all pass). Uses stubs until `retrieval/templates.py` and `llm/client.py` exist.
 - [ ] MS1 CSVs placed in `data/` (needed by `prediction/features.py`)
 - [ ] Parts built → integrated (target 6 Dec) → evaluated → report + README (9–10 Dec)
 
@@ -122,3 +127,4 @@ docs/                       project documentation (imported below)
 @docs/kg_schema.md
 @docs/milestone1_model.md
 @docs/architecture_and_plan.md
+@docs/person1_interface.md

@@ -78,6 +78,24 @@ def _fallback_answer(result: dict, model_id: str) -> dict:
             "latency_s": 0.0, "in_tokens": 0, "out_tokens": 0}
 
 
+def _normalise_answer(ans, result: dict, model_id: str) -> dict:
+    """Make every answer fit the contract, whatever answer() returned.
+
+    Guarantees the brief's rule: a failed call is reported only as "API connection error",
+    and the column still shows the facts read directly from the retrieved rows.
+    """
+    if not isinstance(ans, dict):
+        return _fallback_answer(result, model_id)
+    ans = {"latency_s": 0.0, "in_tokens": 0, "out_tokens": 0, **ans}
+    ans.setdefault("model", model_id)                 # each column is labelled with the model id
+    ans["ok"] = bool(ans.get("ok")) and bool(ans.get("text"))
+    if not ans["ok"]:
+        ans["error"] = API_ERROR
+        if not ans.get("text"):
+            ans["text"] = _fallback_answer(result, model_id)["text"]
+    return ans
+
+
 def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, debug: dict) -> dict:
     """Steps 5-7: prediction hand-off, or template + two LLM answers."""
     labels = slot_labels(slots)
@@ -97,6 +115,11 @@ def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, 
         return _result("error", state, old_cache,
                        "The knowledge graph could not be reached right now. Please try again.",
                        debug=debug)
+    if not isinstance(result, dict):               # contract broken: never pass junk to the LLM
+        debug["error"] = f"run_template returned {type(result).__name__}, expected dict"
+        return _result("error", state, old_cache,
+                       "The knowledge graph could not be reached right now. Please try again.",
+                       debug=debug)
     trace = {"intent": intent, "slots": slots, "slot_labels": labels, "result": result, **debug}
     if result.get("empty") or not result.get("rows"):
         return _result("empty", state, old_cache, EMPTY_REPLY, trace=trace, debug=debug)
@@ -107,7 +130,8 @@ def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, 
     answers = {}
     for key, model_id in (("model_a", model_a), ("model_b", model_b)):
         try:
-            answers[key] = answer(question, intent, slots, result, model_id, few_shot=few_shot)
+            answers[key] = _normalise_answer(
+                answer(question, intent, slots, result, model_id, few_shot=few_shot), result, model_id)
         except Exception:                          # answer() should not raise, but never crash
             answers[key] = _fallback_answer(result, model_id)
     return _result("answer", state, old_cache, None, answers=answers, trace=trace, debug=debug)
