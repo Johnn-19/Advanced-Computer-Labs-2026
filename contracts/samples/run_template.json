@@ -1,0 +1,7 @@
+{"template": "driver_season_stats",
+ "cypher": "MATCH (d:Driver {driverId: $driver_id})<-[:BY_DRIVER]-(r:Result)-[:FOR_RACE]->(ra:Race)-[:IN_SEASON]->(s:Season) WHERE s.year >= $year_from AND s.year <= $year_to RETURN d.forename + ' ' + d.surname AS Driver, count(DISTINCT ra) AS Races, sum(r.points) AS Points, sum(CASE WHEN r.position = 1 THEN 1 ELSE 0 END) AS Wins, sum(CASE WHEN r.position <= 3 THEN 1 ELSE 0 END) AS Podiums",
+ "params": {"driver_id": 844, "year_from": 2022, "year_to": 2022},
+ "rows": [{"Driver": "Charles Leclerc", "Races": 22, "Points": 291.0, "Wins": 3, "Podiums": 11}],
+ "empty": false,
+ "scope": "Grand Prix points only; sprints excluded; seasons 1950-2024",
+ "graph": null}

@@ -1,0 +1,12 @@
+{"_comment": "Required slots per intent (Person 1 <-> Person 2). Each intent lists alternatives; any one alternative is enough. 'season' = year_from + year_to. Optional extras: head_to_head constructor_id / years, driver_circuit_record year range, race intents driver_id.",
+ "driver_season_stats": [["driver_id", "season"]],
+ "driver_circuit_record": [["driver_id", "circuit_id"]],
+ "constructor_performance": [["constructor_id", "season"]],
+ "head_to_head": [["driver_id", "driver2_id"]],
+ "race_result": [["race_id"]],
+ "qualifying_grid": [["race_id"], ["driver_id", "season"]],
+ "pit_stops": [["race_id"], ["driver_id", "season"]],
+ "season_history": [["season"]],
+ "circuit_info": [["circuit_id"]],
+ "podium_prediction": [["driver_id", "race_id"]],
+ "out_of_scope": [[]]}
