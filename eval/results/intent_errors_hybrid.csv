@@ -1,0 +1,5 @@
+id,question,intent,sub_question,predicted,correct
+3,In 2016 how often did Ricciardo finish in the top three?,driver_season_stats,season podiums,race_result,False
+25,Which driver took the chequered flag first at the 2012 Malaysian Grand Prix?,race_result,winner,clarify,False
+43,Which driver collected the highest points total in 2005?,season_history,points leader,driver_circuit_record,False
+44,Name every driver who moved to a different team from 2017 to 2018,season_history,team changes,constructor_performance,False

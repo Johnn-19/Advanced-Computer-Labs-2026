@@ -1,0 +1,8 @@
+id,question,intent,sub_question,predicted,correct
+25,Which driver took the chequered flag first at the 2012 Malaysian Grand Prix?,race_result,winner,clarify,False
+41,Which car spent the longest in the pit lane at the 2021 Spanish Grand Prix?,pit_stops,slowest stop,qualifying_grid,False
+43,Which driver collected the highest points total in 2005?,season_history,points leader,clarify,False
+61,Which tyre compound did Hamilton start the 2019 Monaco Grand Prix on?,out_of_scope,tyres,qualifying_grid,False
+62,What were the lap times of Norris at the 2024 Miami Grand Prix?,out_of_scope,lap times,qualifying_grid,False
+64,Who won the sprint at the 2024 Austrian Grand Prix?,out_of_scope,sprints,race_result,False
+65,How do I bake chocolate cookies?,out_of_scope,non-F1,clarify,False
