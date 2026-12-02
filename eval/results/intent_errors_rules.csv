@@ -1,0 +1,11 @@
+id,question,intent,sub_question,predicted,correct
+3,In 2016 how often did Ricciardo finish in the top three?,driver_season_stats,season podiums,race_result,False
+4,Where did Ocon typically finish on average across 2021?,driver_season_stats,average finish,clarify,False
+20,Did Gasly or Tsunoda come out ahead in the races they shared?,head_to_head,finished ahead in shared races,clarify,False
+25,Which driver took the chequered flag first at the 2012 Malaysian Grand Prix?,race_result,winner,clarify,False
+27,Who ended up runner-up at the 2010 Canadian Grand Prix?,race_result,second place,clarify,False
+29,How many cars reached the finish of the 2011 Canadian Grand Prix?,race_result,finishers,clarify,False
+38,How many times did Sainz come into the pits at the 2023 Singapore Grand Prix?,pit_stops,driver stops in race,clarify,False
+43,Which driver collected the highest points total in 2005?,season_history,points leader,driver_circuit_record,False
+44,Name every driver who moved to a different team from 2017 to 2018,season_history,team changes,constructor_performance,False
+48,Who topped the drivers' points table in 1999?,season_history,points leader,driver_circuit_record,False
