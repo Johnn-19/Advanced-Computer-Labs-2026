@@ -27,6 +27,10 @@ class ExplanationTests(unittest.TestCase):
     def test_prompt_strategies(self):
         c=self.adapt(); z=build_explanation_messages(c); f=build_explanation_messages(c,True)
         self.assertEqual(z[-1],f[-1]); self.assertEqual(z[0],f[0]); self.assertIn('never causation',z[0]['content'])
+        evidence = json.loads(z[-1]['content'].split('\n', 1)[1])
+        self.assertEqual(evidence['feature_labels']['grid_pos'], 'starting grid position')
+        self.assertEqual(evidence['feature_display_values']['drv_podium_rate_20'], '60%')
+        self.assertAlmostEqual(evidence['top_positive'][0]['contribution_pp'], 35)
     def test_invalid_probabilities_labels_and_errors(self):
         for pred in [{**PRED,'proba':1.2},{**PRED,'proba':float('nan')},{**PRED,'label':'No podium'},{**PRED,'errors':['Bad grid']},{**PRED,'threshold':None}]:
             with self.subTest(pred=pred),self.assertRaises(ExplanationError): self.adapt(pred=pred)
@@ -53,9 +57,14 @@ class ExplanationTests(unittest.TestCase):
         self.assertEqual(self.adapt({**PRED,'proba':.45},exp,row).top_up[0]['feature'],'b')
     def test_fallback_and_success(self):
         missing=LLMClient(keys={},log_path=None)
-        a=explain_prediction(ROW,PRED,EXP,'gpt-oss-20b',race_date=DATE,client=missing)
-        self.assertTrue(a['evidence_valid']); self.assertFalse(a['ok']); self.assertIn('78.00%',a['text']); self.assertIn('not causes',a['text'])
-        b=explain_prediction(ROW,PRED,EXP,'gpt-oss-20b',True,race_date=DATE,client=LLMClient(keys=KEYS,transport=response,log_path=None))
+        model = 'gemini-3.5-flash-lite'
+        a=explain_prediction(ROW,PRED,EXP,model,race_date=DATE,client=missing)
+        self.assertTrue(a['evidence_valid']); self.assertFalse(a['ok']); self.assertIn('78.00%',a['text'])
+        self.assertEqual(a['error_code'], 'missing_key')
+        self.assertIn('Starting grid position (P2)', a['text'])
+        self.assertIn('60%', a['text'])
+        self.assertNotIn('drv_podium_rate_20', a['text'])
+        b=explain_prediction(ROW,PRED,EXP,model,True,race_date=DATE,client=LLMClient(keys=KEYS,transport=response,log_path=None))
         self.assertTrue(b['ok']); self.assertIn('SYNTHETIC DEMONSTRATION',b['prompt'])
     def test_invalid_no_transport(self):
         client=LLMClient(keys=KEYS,transport=lambda *a,**k:self.fail('unexpected API call'),log_path=None)

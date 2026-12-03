@@ -35,7 +35,7 @@ load_dotenv()
 if os.getenv("USE_STUBS_RETRIEVAL", "1") == "1":
     from retrieval.stub import run_template
 else:
-    from retrieval.templates import run_template
+    from retrieval.graph import run_template
 
 if os.getenv("USE_STUBS_LLM", "1") == "1":
     from llm.stub import answer

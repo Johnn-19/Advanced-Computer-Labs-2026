@@ -13,14 +13,17 @@ ROOT = Path(__file__).resolve().parents[1]
 PROVIDERS = {
     'groq': ('https://api.groq.com/openai/v1/chat/completions', 'GROQ_API_KEY'),
     'openrouter': ('https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_API_KEY'),
+    'gemini': ('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'GEMINI_API_KEY'),
 }
 MODELS = {
-    'gpt-oss-20b': ('groq', 'openai/gpt-oss-20b'),
-    'gpt-oss-120b': ('groq', 'openai/gpt-oss-120b'),
-    'qwen-27b': ('openrouter', 'qwen/qwen3.8-27b:free'),
+    'gemma-26b': ('openrouter', 'google/gemma-4-26b-a4b-it:free'),
+    'gemma-31b': ('openrouter', 'google/gemma-4-31b-it:free'),
+    'lfm-1.7b': ('openrouter', 'liquid/lfm-3-1.7b:free'),
     'nemotron-30b': ('openrouter', 'nvidia/nemotron-3.5-lightning:free'),
+    'gemini-3.5-flash-lite': ('gemini', 'gemini-3.5-flash-lite'),
 }
-DEFAULT_MODEL = 'gpt-oss-20b'
+
+DEFAULT_MODEL = 'nemotron-30b'
 
 
 def resolve_model(model_id):
@@ -110,7 +113,7 @@ class LLMClient:
         if not key:
             return finish(error='missing_key')
         payload = {'model': model_id, 'messages': list(messages), 'temperature': self.temperature}
-        if provider == 'groq':
+        if provider in ('groq', 'gemini'):
             payload.update(max_completion_tokens=self.max_tokens, reasoning_effort='low')
         else:
             payload.update(max_tokens=self.max_tokens, provider={'allow_fallbacks': False})

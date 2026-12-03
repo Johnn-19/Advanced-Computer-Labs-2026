@@ -5,10 +5,10 @@ import unittest
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from unittest.mock import patch
-from llm.client import LLMClient, MODELS, load_keys
+from llm.client import DEFAULT_MODEL, LLMClient, MODELS, load_keys
 
 MESSAGES = [{'role': 'user', 'content': 'Test question'}]
-KEYS = {'GROQ_API_KEY': 'fake-groq', 'OPENROUTER_API_KEY': 'fake-router'}
+KEYS = {'GROQ_API_KEY': 'fake-groq', 'OPENROUTER_API_KEY': 'fake-router', 'GEMINI_API_KEY': 'fake-gemini'}
 
 def response(request, timeout):
     payload = json.loads(request.data)
@@ -33,6 +33,11 @@ class ClientTests(unittest.TestCase):
             if 'groq.com' in request.full_url:
                 self.assertEqual(body['max_completion_tokens'], 50)
                 self.assertEqual(request.get_header('Authorization'), 'Bearer fake-groq')
+            elif request.full_url == 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions':
+                self.assertEqual(body['model'], 'gemini-3.5-flash-lite')
+                self.assertEqual(body['max_completion_tokens'], 50)
+                self.assertEqual(request.get_header('Authorization'), 'Bearer fake-gemini')
+                self.assertNotIn('provider', body)
             else:
                 self.assertEqual(body['max_tokens'], 50)
                 self.assertTrue(body['model'].endswith(':free'))
@@ -46,14 +51,14 @@ class ClientTests(unittest.TestCase):
 
     def test_fallback_and_no_substitution(self):
         def limited(request, timeout):
-            if 'groq.com' in request.full_url:
+            if json.loads(request.data)['model'] == MODELS[DEFAULT_MODEL][1]:
                 raise HTTPError(request.full_url, 429, 'rate limited', {}, None)
             return response(request, timeout)
         client = self.client(limited)
         self.assertEqual(client.complete(MESSAGES).error, 'http_429')
         final, attempts = client.complete_with_fallback(MESSAGES)
         self.assertTrue(final.ok)
-        self.assertEqual(final.provider, 'openrouter')
+        self.assertEqual(final.provider, 'gemini')
         self.assertEqual(len(attempts), 2)
 
     def test_timeout_and_network(self):
@@ -83,9 +88,10 @@ class ClientTests(unittest.TestCase):
             self.assertNotIn('Test question', log)
             self.assertNotIn('text', json.loads(log))
             env = Path(directory) / '.env'
-            env.write_text('GROQ_API_KEY=file-key\nOPENROUTER_API_KEY=router-key\n')
+            env.write_text('GROQ_API_KEY=file-key\nOPENROUTER_API_KEY=router-key\nGEMINI_API_KEY=gemini-key\n')
             with patch.dict('os.environ', {'GROQ_API_KEY': 'env-key'}, clear=True):
-                self.assertEqual(load_keys(env), {'GROQ_API_KEY':'env-key','OPENROUTER_API_KEY':'router-key'})
+                self.assertEqual(load_keys(env), {'GROQ_API_KEY': 'env-key',
+                    'OPENROUTER_API_KEY': 'router-key', 'GEMINI_API_KEY': 'gemini-key'})
 
     def test_validation(self):
         with self.assertRaises(ValueError):

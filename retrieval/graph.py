@@ -1,15 +1,30 @@
 """Neo4j connection helpers for the Milestone 3 retrieval layer."""
+import os
 from pathlib import Path
 
+from dotenv import dotenv_values
 from neo4j import GraphDatabase
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config.txt"
+NEO4J_FIELDS = ("URI", "USERNAME", "PASSWORD", "DATABASE")
 _driver = None
 
 
-def read_config(path=CONFIG_PATH):
-    """Read KEY=VALUE lines by key (same format as Milestone 2's config.txt)."""
+def read_config(path=None):
+    """Read Neo4j settings from the environment or an existing config.txt."""
+    if path is None:
+        values = dotenv_values(ROOT / ".env", encoding="utf-8-sig", interpolate=False)
+        settings = {}
+        for field in NEO4J_FIELDS:
+            name = f"NEO4J_{field}"
+            value = os.environ.get(name, values.get(name))
+            if value:
+                settings[field] = value
+        if settings or not CONFIG_PATH.is_file():
+            return settings
+        path = CONFIG_PATH
+
     cfg = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if "=" in line:
@@ -23,6 +38,9 @@ def get_driver():
     global _driver
     if _driver is None:
         cfg = read_config()
+        missing = [f"NEO4J_{field}" for field in NEO4J_FIELDS[:3] if not cfg.get(field)]
+        if missing:
+            raise ValueError(f"Missing Neo4j settings: {', '.join(missing)}")
         _driver = GraphDatabase.driver(cfg["URI"], auth=(cfg["USERNAME"], cfg["PASSWORD"]))
         _driver.verify_connectivity()
     return _driver

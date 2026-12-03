@@ -5,6 +5,8 @@ from datetime import date, datetime
 from math import isfinite, fsum, isclose
 from typing import Optional
 
+from llm.explanation_prompts import build_explanation_messages, feature_display_value, feature_label
+
 
 class ExplanationError(ValueError):
     pass
@@ -168,29 +170,34 @@ def adapt_prediction(row, prediction, explanation, *, race_date=None):
 
 def deterministic_explanation(context):
     """Readable and auditable even when no provider works."""
-    lines = [f'The model estimates a {context.proba*100:.2f}% podium probability '
-             f'and predicts **{context.label}** (threshold {context.threshold*100:.2f}%). '
-             f'The reference baseline is {context.base*100:.2f}%.']
-    for title, rows in [('Strongest upward contributions', context.top_up), ('Strongest downward contributions', context.top_down)]:
-        if rows:
-            lines.append(title + ': ' + '; '.join(f"{r['feature'].replace('_', ' ')} (value {r['value']:g}, {r['contribution_pp']:+.2f} percentage points)" for r in rows) + '.')
-        else:
-            lines.append(title + ': none.')
+    lines = [f'The model gives the driver a {context.proba*100:.2f}% chance of a podium. '
+             f'Its cutoff for **Podium** is {context.threshold*100:.2f}%. '
+             f'The predicted class is **{context.label}**. The model starts from a {context.base*100:.2f}% baseline.']
+    for title, rows in [('What raised the estimate', context.top_up), ('What lowered the estimate', context.top_down)]:
+        if not rows:
+            continue
+        contributions = []
+        for entry in rows:
+            feature = entry['feature']
+            value = feature_display_value(feature, entry['value'])
+            contributions.append(f"- {feature_label(feature).capitalize()} ({value}) · "
+                                 f"{entry['contribution_pp']:+.2f} percentage points")
+        lines.append(f'**{title}**\n\n' + '\n'.join(contributions))
     if context.global_importance:
-        lines.append('Across the reference dataset, the largest mean absolute SHAP contributions are: ' + ', '.join(r['feature'].replace('_', ' ') for r in context.global_importance[:3]) + '. This is global, not a local contribution ranking.')
+        labels = ', '.join(feature_label(entry['feature']) for entry in context.global_importance[:3])
+        lines.append(f'Across races, the model pays most attention to these features: {labels}.')
     if context.graph_facts:
         from llm.prompts import format_table
-        lines.append('Available pre-race historical evidence:\n' + format_table(list(context.graph_facts.values())))
+        lines.append('**Pre-race records**\n\n' + format_table(list(context.graph_facts.values())))
     if context.graph_note:
         lines.append(context.graph_note)
-    lines.append('These contributions describe model reliance, not causes of the race outcome. The prediction is not a guarantee.')
+    lines.append('These contributions describe how the model arrived at its estimate.')
     return '\n\n'.join(lines)
 
 
 def explain_prediction(row, prediction, explanation, model_id, few_shot=False, *, race_date=None, client=None):
     """UI-facing explanation; same metadata as answer(). Invalid evidence is never sent."""
     from llm.client import LLMClient, answer_result, resolve_model, skipped_answer
-    from llm.explanation_prompts import build_explanation_messages
     try:
         context = adapt_prediction(row, prediction, explanation, race_date=race_date)
     except (ExplanationError, TypeError, ValueError) as exc:
