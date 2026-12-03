@@ -11,4 +11,5 @@ def answer(question: str, intent: str, slots: dict, result: dict, model_id: str,
     parts = ["; ".join(f"{k}: {v}" for k, v in row.items()) for row in rows[:5]]
     text = "From the knowledge graph: " + " | ".join(parts) if parts else "No rows."
     return {"text": f"[stub {model_id}] {text}", "ok": True, "model": model_id,
-            "latency_s": 0.0, "in_tokens": 0, "out_tokens": 0}
+            "latency_s": None, "in_tokens": None, "out_tokens": None,
+            "llm_called": False, "token_usage_available": False}

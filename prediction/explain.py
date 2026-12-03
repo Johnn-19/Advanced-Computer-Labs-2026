@@ -17,7 +17,7 @@ def _reference_data():
 
 
 def explain_context(row: dict, race_id=None, driver_id=None, *, context=None) -> dict:
-    """Explain probability in percentage-point units and attempt prior graph evidence."""
+    """Explain probability in 0–1 units and attempt prior graph evidence."""
     import shap
 
     errors = validation_errors(row)
@@ -59,7 +59,7 @@ def explain_context(row: dict, race_id=None, driver_id=None, *, context=None) ->
         try:
             graph_facts = prediction_facts(context["race_date"], context["driver_id"],
                                            context["circuit_id"], context["constructor_id"])
-        except (OSError, DriverError, Neo4jError, KeyError):
+        except (OSError, DriverError, Neo4jError, KeyError, ValueError):
             graph_error = "Historical graph context is unavailable."
     return {"base": float(values.base_values), "shap": scores, "top_up": top_up,
             "top_down": top_down, "global": global_importance,

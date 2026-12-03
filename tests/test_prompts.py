@@ -101,7 +101,7 @@ class PromptTests(unittest.TestCase):
             payload = json.loads(request.data)
             self.assertEqual(payload['messages'], build_messages(self.context, 'few_shot'))
             return Response()
-        client = LLMClient(keys={'GROQ_API_KEY': 'test-only'}, log_path=None, transport=transport)
+        client = LLMClient(keys={'OPENROUTER_API_KEY': 'test-only'}, log_path=None, transport=transport)
         result = client.complete(build_messages(self.context, 'few_shot'))
         self.assertTrue(result.ok)
         self.assertEqual(result.text, 'Max Verstappen won.')

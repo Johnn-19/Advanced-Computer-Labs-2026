@@ -68,7 +68,7 @@ class ExplanationTests(unittest.TestCase):
         self.assertTrue(b['ok']); self.assertIn('SYNTHETIC DEMONSTRATION',b['prompt'])
     def test_invalid_no_transport(self):
         client=LLMClient(keys=KEYS,transport=lambda *a,**k:self.fail('unexpected API call'),log_path=None)
-        out=explain_prediction(ROW,{**PRED,'errors':['bad']},EXP,'gpt-oss-20b',client=client)
+        out=explain_prediction(ROW,{**PRED,'errors':['bad']},EXP,'nemotron-30b',client=client)
         self.assertFalse(out['evidence_valid']); self.assertFalse(out['llm_called'])
     def test_no_mutation(self):
         row=copy.deepcopy(ROW); pred=copy.deepcopy(PRED); exp={**EXP,'shap':copy.deepcopy(EXP['shap'])}

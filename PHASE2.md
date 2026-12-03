@@ -22,7 +22,7 @@ context = PromptContext(
 answer = no_evidence_answer(context)
 if answer is None:
     messages = build_messages(context, strategy='few_shot')
-    result = LLMClient().complete(messages, model='gpt-oss-20b')
+    result = LLMClient().complete(messages, model='nemotron-30b')
     answer = result.display_text
 print(answer)
 ```

@@ -18,7 +18,7 @@ python -m preprocessing.selftest        # must end with ALL PASSED
 - The first run downloads the embedding model `all-MiniLM-L6-v2` (~90 MB, needs internet once).
 - My part needs **no Neo4j and no LLM key**: names come from `data/entity_dicts.json`
   (a snapshot of the graph). Only `python -m preprocessing.entities --refresh` re-reads Neo4j.
-- Without a `.env`, `pipeline.py` uses the stubs (`USE_STUBS_RETRIEVAL=1`, `USE_STUBS_LLM=1`).
+- The pipeline defaults to the live modules. Set `USE_STUBS_RETRIEVAL=1` or `USE_STUBS_LLM=1` explicitly for local tests.
 
 ## 2. Person 3 (app): calling my code
 

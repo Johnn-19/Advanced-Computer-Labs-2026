@@ -6,7 +6,7 @@ Consumes the actual Omar interfaces, without importing or changing the predictio
 from llm.explanation import explain_prediction
 # row = built['row']; predicted = predict(row); xai = explain_context(row, context=built['context'])
 # Pass only the scored race's date, not the actual result:
-answer = explain_prediction(row, predicted, xai, 'gpt-oss-20b',
+answer = explain_prediction(row, predicted, xai, 'nemotron-30b',
                             few_shot=False, race_date=built['context']['race_date'])
 ```
 

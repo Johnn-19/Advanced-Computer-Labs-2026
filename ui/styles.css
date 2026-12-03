@@ -1,0 +1,248 @@
+.stMainBlockContainer {
+    max-width: 104rem;
+    padding: 3.3rem 1.65rem 2rem;
+}
+
+[data-testid="stSidebarContent"] {
+    border-right: 1px solid #e1e5eb;
+}
+
+[data-testid="stSidebarUserContent"] {
+    padding-inline: 1.1rem;
+}
+
+.st-key-pitwall-header {
+    padding: .85rem 1.05rem;
+    border: 1px solid #e1e5eb;
+    border-radius: .8rem;
+    background: #fff;
+}
+
+.pitwall-brand {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-width: 12rem;
+    color: #202838;
+}
+
+.pitwall-mark {
+    display: grid;
+    place-items: center;
+    width: 2.45rem;
+    height: 2.45rem;
+    border-radius: .55rem;
+    color: #fff;
+    background: #d52c25;
+    font-size: 1.45rem;
+    font-weight: 850;
+    font-style: italic;
+}
+
+.pitwall-brand strong {
+    display: block;
+    font-size: 1.33rem;
+    line-height: 1.05;
+    letter-spacing: -.055em;
+}
+
+.pitwall-brand strong span {
+    color: #d52c25;
+}
+
+.pitwall-brand small {
+    color: #5c687a;
+    font-size: .76rem;
+}
+
+.st-key-pitwall-nav button {
+    min-height: 2.4rem;
+    border-color: transparent;
+    background: transparent;
+    color: #4c596d;
+}
+
+.st-key-pitwall-nav button[kind="primary"] {
+    background: #fbeceb;
+    color: #b3211b;
+}
+
+.st-key-chat-heading,
+.st-key-prediction-heading {
+    margin-top: .65rem;
+}
+
+.st-key-chat-heading h1,
+.st-key-prediction-heading h1 {
+    font-size: clamp(1.65rem, 2.5vw, 2rem);
+    letter-spacing: -.036em;
+    padding: 0;
+}
+
+.st-key-conversation,
+.st-key-inspector,
+.st-key-prediction-form,
+.st-key-prediction-summary,
+.st-key-shap-panel,
+.st-key-llm-explanation {
+    border-radius: .8rem;
+    background: #fff;
+    box-shadow: 0 .1rem .3rem #172a4008;
+    min-width: 0;
+}
+
+.st-key-conversation h3,
+.st-key-inspector h3,
+.st-key-prediction-form h3,
+.st-key-prediction-summary h3,
+.st-key-shap-panel h3,
+.st-key-llm-explanation h3 {
+    font-size: 1.1rem;
+    padding: 0;
+}
+
+.st-key-conversation-messages {
+    padding: .8rem .25rem;
+    border-block: 1px solid #edf0f3;
+    background: #fff;
+}
+
+.st-key-question-examples button {
+    min-height: 1.9rem;
+    padding: .18rem .55rem;
+    font-size: .79rem;
+}
+
+.st-key-conversation [data-testid="stText"],
+.st-key-inspector [data-testid="stText"],
+.st-key-prediction-form [data-testid="stText"],
+.st-key-shap-panel [data-testid="stText"],
+[class*="st-key-cache-"] [data-testid="stText"] {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.stMainBlockContainer [data-testid="stCaptionContainer"] p,
+[data-testid="stSidebarUserContent"] [data-testid="stCaptionContainer"] p {
+    color: #5c687a;
+}
+
+[class*="st-key-cache-updated-"] {
+    border-left: 2px solid #d52c25;
+    padding-left: .55rem;
+    background: #fdf5f4;
+}
+
+.pitwall-empty {
+    padding: clamp(1.7rem, 5vw, 3.5rem) .75rem;
+    text-align: center;
+    color: #49576b;
+}
+
+.pitwall-empty p {
+    margin: .4rem 0 0;
+    color: #5e6c7f;
+    font-size: .9rem;
+}
+
+[class*="st-key-user-question-"] {
+    margin-left: auto;
+    max-width: 92%;
+    width: fit-content;
+    border-radius: .75rem .75rem .2rem .75rem;
+    padding: .5rem .7rem;
+    background: #eef1f5;
+}
+
+[class*="st-key-turn-"] + [class*="st-key-turn-"] {
+    border-top: 1px solid #edf0f3;
+    padding-top: .85rem;
+}
+
+[class*="st-key-model-a-"], [class*="st-key-model-b-"] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+:is([class*="st-key-model-a-"], [class*="st-key-model-b-"], .st-key-llm-explanation) table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+[class*="st-key-model-a-"] { border-top: 3px solid #d52c25; }
+[class*="st-key-model-b-"] { border-top: 3px solid #668abc; }
+[class*="st-key-reply-"] { background: #f7f8fa; border-left: 3px solid #9ba6b6; }
+[class*="st-key-reply-clarify-"] { background: #fffbf4; border-left-color: #bc893d; }
+[class*="st-key-reply-error-"] { border-left-color: #d52c25; }
+
+.st-key-handoff-note {
+    padding: .6rem .8rem;
+    border: 1px solid #e0e6ee;
+    border-radius: .55rem;
+    background: #f3f6fa;
+}
+
+[class*="st-key-feature-group-"] {
+    border-bottom: 1px solid #edf0f3;
+    padding-bottom: .85rem;
+}
+
+[class*="st-key-feature-default-"] :is([data-testid="stNumberInputContainer"], [role="group"]) {
+    background: #eef1f4;
+}
+
+.st-key-evidence-graph {
+    border: 1px solid #e1e5eb;
+    border-radius: .5rem;
+    padding: .4rem;
+    max-height: 32rem;
+    overflow: auto;
+    background: #fbfcfe radial-gradient(#dce3ed 1px, transparent 1px) 0 0 / .8rem .8rem;
+}
+
+.st-key-evidence-graph svg:has(g.graph) {
+    min-width: 43rem;
+    max-width: none;
+}
+
+.graph-legend {
+    display: inline-block;
+    border: 1px solid #dfe4eb;
+    border-radius: .3rem;
+    padding: .15rem .4rem;
+    margin: .1rem .2rem .1rem 0;
+    font-size: .76rem;
+}
+
+@media (max-width: 68rem) {
+    .st-key-chat-layout > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
+    .st-key-prediction-layout > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap;
+    }
+
+    .st-key-chat-layout > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+    .st-key-prediction-layout > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        min-width: min(100%, 23rem);
+        flex-grow: 1;
+    }
+}
+
+@media (max-width: 48rem) {
+    .stMainBlockContainer { padding: 3.35rem .75rem 1.25rem; }
+    .st-key-pitwall-header { padding: .65rem .75rem; }
+    .st-key-pitwall-nav button { padding-inline: .45rem; }
+    .st-key-conversation > [data-testid="stLayoutWrapper"]:has(> .st-key-conversation-messages),
+    .st-key-conversation-messages { max-height: 31vh; }
+
+    :is(.st-key-chat-layout, .st-key-prediction-layout, .st-key-explanation-layout, [class*="st-key-answers-"])
+        > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
+        flex-direction: column;
+    }
+
+    :is(.st-key-chat-layout, .st-key-prediction-layout, .st-key-explanation-layout, [class*="st-key-answers-"])
+        > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        min-width: 0;
+        width: 100%;
+    }
+}

@@ -29,20 +29,20 @@ class ContractTests(unittest.TestCase):
         calls=[]
         def transport(request, timeout):
             calls.append(json.loads(request.data)['model'])
-            if 'groq.com' in request.full_url:
+            if calls[-1] == MODELS['nemotron-30b'][1]:
                 raise HTTPError(request.full_url,429,'limit',{},None)
             return response(request,timeout)
         with patch('llm.client.LLMClient',return_value=LLMClient(keys=KEYS,transport=transport,log_path=None)):
-            a=answer(QUESTION,'driver_season_stats',SLOTS,RESULT,'gpt-oss-20b')
-            b=answer(QUESTION,'driver_season_stats',SLOTS,RESULT,'qwen-27b')
+            a=answer(QUESTION,'driver_season_stats',SLOTS,RESULT,'nemotron-30b')
+            b=answer(QUESTION,'driver_season_stats',SLOTS,RESULT,'gemini-3.5-flash-lite')
         self.assertFalse(a['ok']); self.assertEqual(a['error'],'API connection error')
         self.assertIn('11',a['text']); self.assertIn(RESULT['scope'],a['text']); self.assertTrue(b['ok'])
-        self.assertEqual(calls,[MODELS[x][1] for x in ('gpt-oss-20b','qwen-27b')])
+        self.assertEqual(calls,[MODELS[x][1] for x in ('nemotron-30b','gemini-3.5-flash-lite')])
 
     def test_empty_refusal_prediction_invalid_no_call(self):
         with patch('llm.client.LLMClient') as client:
             for intent,result in [('driver_season_stats',{**RESULT,'rows':[],'empty':True}),('out_of_scope',RESULT),('podium_prediction',RESULT),('driver_season_stats',{})]:
-                self.assertFalse(answer(QUESTION,intent,SLOTS,result,'gpt-oss-20b')['llm_called'])
+                self.assertFalse(answer(QUESTION,intent,SLOTS,result,'nemotron-30b')['llm_called'])
             client.assert_not_called()
 
     def test_all_intents_and_scope_and_no_mutation(self):
@@ -62,5 +62,5 @@ class ContractTests(unittest.TestCase):
 
     def test_missing_keys(self):
         with patch('llm.client.LLMClient',return_value=LLMClient(keys={},log_path=None)):
-            a=answer(QUESTION,'driver_season_stats',SLOTS,RESULT,'gpt-oss-20b')
+            a=answer(QUESTION,'driver_season_stats',SLOTS,RESULT,'nemotron-30b')
         self.assertFalse(a['ok']); self.assertFalse(a['llm_called']); self.assertEqual(a['error_code'],'missing_key')

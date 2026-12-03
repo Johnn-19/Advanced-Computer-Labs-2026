@@ -32,20 +32,20 @@ from preprocessing.session import (ambiguous_question, changed_slots, followup_i
 
 load_dotenv()
 
-if os.getenv("USE_STUBS_RETRIEVAL", "1") == "1":
+if os.getenv("USE_STUBS_RETRIEVAL", "0") == "1":
     from retrieval.stub import run_template
 else:
     from retrieval.graph import run_template
 
-if os.getenv("USE_STUBS_LLM", "1") == "1":
+if os.getenv("USE_STUBS_LLM", "0") == "1":
     from llm.stub import answer
 else:
     from llm.client import answer
 
 EMPTY_REPLY = "The knowledge graph has no data for that question"
 API_ERROR = "API connection error"
-DEFAULT_MODEL_A = os.getenv("MODEL_A", "model_a")
-DEFAULT_MODEL_B = os.getenv("MODEL_B", "model_b")
+DEFAULT_MODEL_A = os.getenv("MODEL_A") or "nemotron-30b"
+DEFAULT_MODEL_B = os.getenv("MODEL_B") or "gemini-3.5-flash-lite"
 
 INTENT_HELP = ("driver season stats, a driver's record at a circuit, team performance and "
                "reliability, head-to-head comparisons, race results, qualifying and grid, pit stops, "
@@ -75,7 +75,7 @@ def _fallback_answer(result: dict, model_id: str) -> dict:
     rows = result.get("rows") or []
     text = " | ".join("; ".join(f"{k}: {v}" for k, v in r.items()) for r in rows[:5])
     return {"text": text, "ok": False, "error": API_ERROR, "model": model_id,
-            "latency_s": 0.0, "in_tokens": 0, "out_tokens": 0}
+            "latency_s": None, "in_tokens": None, "out_tokens": None}
 
 
 def _normalise_answer(ans, result: dict, model_id: str) -> dict:
@@ -86,7 +86,7 @@ def _normalise_answer(ans, result: dict, model_id: str) -> dict:
     """
     if not isinstance(ans, dict):
         return _fallback_answer(result, model_id)
-    ans = {"latency_s": 0.0, "in_tokens": 0, "out_tokens": 0, **ans}
+    ans = {"latency_s": None, "in_tokens": None, "out_tokens": None, **ans}
     ans.setdefault("model", model_id)                 # each column is labelled with the model id
     ans["ok"] = bool(ans.get("ok")) and bool(ans.get("text"))
     if not ans["ok"]:
@@ -111,12 +111,14 @@ def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, 
     try:
         result = run_template(intent, slots)
     except Exception as exc:                       # Neo4j paused / unreachable
-        debug["error"] = f"{type(exc).__name__}: {exc}"
+        debug["error"] = type(exc).__name__
+        debug["retrieval_skipped"] = False
         return _result("error", state, old_cache,
                        "The knowledge graph could not be reached right now. Please try again.",
                        debug=debug)
     if not isinstance(result, dict):               # contract broken: never pass junk to the LLM
         debug["error"] = f"run_template returned {type(result).__name__}, expected dict"
+        debug["retrieval_skipped"] = False
         return _result("error", state, old_cache,
                        "The knowledge graph could not be reached right now. Please try again.",
                        debug=debug)
@@ -164,9 +166,19 @@ def handle_message(text: str, state: dict) -> dict:
             state["pending_clarification"] = None            # handle as a normal message below
         else:
             intent, slots = pending["intent"], outcome["slots"]
+            debug.update(pending.get("slot_provenance", {}))
+            resolved = [key for key, value in slots.items()
+                        if value is not None and pending["slots"].get(key) != value]
+            debug["clarified_slots"] = list(dict.fromkeys([*debug.get("clarified_slots", []), *resolved]))
+            debug["filled_from_cache"] = [key for key in debug.get("filled_from_cache", [])
+                                          if key not in resolved]
+            debug.update(resolved_intent=intent, resolved_slots=slots)
             state["cache"] = update_cache(state["cache"], {**slots, "intent": intent})
             if outcome["status"] == "ask_again":
-                pending.update(slots=slots, missing=outcome["missing"], ambiguous=outcome["ambiguous"])
+                pending.update(slots=slots, missing=outcome["missing"], ambiguous=outcome["ambiguous"],
+                               slot_provenance={key: debug[key] for key in
+                                                ("filled_from_cache", "clarified_slots", "extracted_slots")
+                                                if key in debug})
                 reply = " ".join(filter(None, [ambiguous_question(outcome["ambiguous"]),
                                                missing_question(outcome["missing"], slots)]))
                 return _result("clarify", state, old_cache, reply or "Sorry, which one do you mean?",
@@ -181,6 +193,7 @@ def handle_message(text: str, state: dict) -> dict:
     reason = topic_signal(text, found)
     if reason:
         debug["refusal_reason"] = reason
+        debug["resolved_intent"] = "out_of_scope"
         return _result("refusal", state, old_cache, refusal_text(reason), debug=debug)
 
     # ---- 2. follow-up or new question --------------------------------------------------
@@ -211,7 +224,9 @@ def handle_message(text: str, state: dict) -> dict:
     slots, filled, notes = merge_for_turn(intent, ex["slots"], cache, followup, found, ex["ambiguous"])
     for slot in ex["ambiguous"]:
         slots[slot] = None                                    # never keep a guess
-    debug.update(filled_from_cache=filled, notes=ex["notes"] + notes)
+    debug.update(filled_from_cache=filled, notes=ex["notes"] + notes,
+                 extracted_slots={key: value for key, value in ex["slots"].items() if value is not None},
+                 resolved_intent=intent, resolved_slots=slots)
     state["cache"] = update_cache(cache, {**slots, "intent": intent})
 
     question = text
@@ -231,7 +246,9 @@ def handle_message(text: str, state: dict) -> dict:
         return _result("empty", state, old_cache, EMPTY_REPLY, trace=trace, debug=debug)
     if ex["ambiguous"] or missing:
         state["pending_clarification"] = {"intent": intent, "slots": slots, "missing": missing,
-                                          "ambiguous": ex["ambiguous"], "question": text}
+                                          "ambiguous": ex["ambiguous"], "question": text,
+                                          "slot_provenance": {"extracted_slots": debug["extracted_slots"],
+                                                              "filled_from_cache": filled}}
         reply = " ".join(filter(None, [ambiguous_question(ex["ambiguous"]),
                                        missing_question(missing, slots)]))
         return _result("clarify", state, old_cache, reply, debug=debug)
@@ -244,7 +261,7 @@ if __name__ == "__main__":
     # Tiny console chat for manual testing:  python pipeline.py
     st = new_state()
     print("F1 assistant console (stubs: retrieval=%s, llm=%s). Empty line to quit."
-          % (os.getenv("USE_STUBS_RETRIEVAL", "1"), os.getenv("USE_STUBS_LLM", "1")))
+          % (os.getenv("USE_STUBS_RETRIEVAL", "0"), os.getenv("USE_STUBS_LLM", "0")))
     while True:
         msg = input("> ").strip()
         if not msg:

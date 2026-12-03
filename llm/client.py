@@ -162,7 +162,9 @@ def answer_result(result, messages, model_id, fallback):
     """Public UI contract, preserving the selected model on failure."""
     return {'text': result.text if result.ok else fallback, 'ok': result.ok,
             'model': model_id, 'latency_s': result.latency_ms / 1000,
-            'in_tokens': result.prompt_tokens or 0, 'out_tokens': result.completion_tokens or 0,
+            'in_tokens': result.prompt_tokens, 'out_tokens': result.completion_tokens,
+            'total_tokens': result.total_tokens, 'finish_reason': result.finish_reason,
+            'provider': result.provider,
             'prompt': json.dumps(messages, ensure_ascii=False),
             'actual_model': result.actual_model, 'error': None if result.ok else 'API connection error',
             'error_code': result.error, 'llm_called': result.error != 'missing_key',
@@ -171,7 +173,7 @@ def answer_result(result, messages, model_id, fallback):
 
 def skipped_answer(model_id, text, reason, messages=()):
     return {'text': text, 'ok': False, 'model': model_id, 'latency_s': 0.0,
-            'in_tokens': 0, 'out_tokens': 0, 'prompt': json.dumps(messages, ensure_ascii=False),
+            'in_tokens': None, 'out_tokens': None, 'prompt': json.dumps(messages, ensure_ascii=False),
             'actual_model': None, 'error': reason, 'error_code': reason,
             'llm_called': False, 'token_usage_available': False}
 

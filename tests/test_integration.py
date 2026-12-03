@@ -27,10 +27,10 @@ class JohnRoutingTests(unittest.TestCase):
         env={'run_template':self.retrieval,'answer':self.answer,
              'slot_labels':lambda slots:{},'changed_slots':lambda a,b:[],
              'EMPTY_REPLY':'The knowledge graph has no data for that question',
-             'API_ERROR':'API connection error','DEFAULT_MODEL_A':'gpt-oss-20b','DEFAULT_MODEL_B':'qwen-27b'}
+             'API_ERROR':'API connection error','DEFAULT_MODEL_A':'nemotron-30b','DEFAULT_MODEL_B':'gemini-3.5-flash-lite'}
         exec(compile(ast.Module(body=functions,type_ignores=[]),str(SOURCE),'exec'),env)
         self.route=env['_run']
-        self.state={'cache':{},'model_a':'gpt-oss-20b','model_b':'qwen-27b','few_shot':True}
+        self.state={'cache':{},'model_a':'nemotron-30b','model_b':'gemini-3.5-flash-lite','few_shot':True}
     def run_qa(self):
         return self.route('driver_season_stats',SLOTS,QUESTION,self.state,{}, {})
     def test_two_real_answer_calls(self):
@@ -38,8 +38,8 @@ class JohnRoutingTests(unittest.TestCase):
             out=self.run_qa()
         self.assertEqual(out['kind'],'answer'); self.assertEqual(self.answer.call_count,2)
         self.assertTrue(all(x['ok'] for x in out['answers'].values()))
-        self.assertEqual(out['answers']['model_a']['model'],'gpt-oss-20b')
-        self.assertEqual(out['answers']['model_b']['model'],'qwen-27b')
+        self.assertEqual(out['answers']['model_a']['model'],'nemotron-30b')
+        self.assertEqual(out['answers']['model_b']['model'],'gemini-3.5-flash-lite')
         self.assertEqual(out['trace']['result'],RESULT)
     def test_no_rows_no_llm(self):
         self.retrieval.return_value={**RESULT,'rows':[],'empty':True}
