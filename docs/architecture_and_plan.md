@@ -81,7 +81,10 @@ predict(row: dict) -> {"proba": float, "label": str, "shap": dict[str, float]}
 
 # Person 3 — llm/, app.py
 answer(question, intent, slots, result, model_id, few_shot=False)
-    -> {"text": str, "ok": bool, "latency_s": float, "in_tokens": int, "out_tokens": int}
+    -> {"text": str, "ok": bool, "model": str, "latency_s": float, "in_tokens": int, "out_tokens": int,
+        "prompt": str}
+    # pipeline.py fills a missing "model" and, when ok is False, sets error="API connection error"
+    # and a plain reading of the rows as text. Full contract: docs/person1_interface.md
 ```
 
 Session state keys: `view`, `messages`, `cache`, `pending_clarification`, `prefill`.

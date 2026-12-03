@@ -1,0 +1,39 @@
+id,category,question,kind,expected_kind,kind_ok,intent,expected_intent,intent_ok,slots_ok,"wrong_slots (got, expected)",reply,all_ok
+1,basic,How many podiums did Leclerc get in 2022?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+2,basic,What was Lewis Hamilton's average finishing position in 2019?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+3,multi-hop + cutoff,How many wins did Hamilton have at Silverstone before 2020?,answer,answer,True,driver_circuit_record,driver_circuit_record,True,True,,,True
+4,basic,How reliable was Williams between 2014 and 2021?,answer,answer,True,constructor_performance,constructor_performance,True,True,,,True
+5,alias,How many points did redbull score in 2023?,answer,answer,True,constructor_performance,constructor_performance,True,True,,,True
+6,multi-entity,"Who finished ahead more often, Norris or Ricciardo at McLaren?",answer,answer,True,head_to_head,head_to_head,True,True,,,True
+7,basic,Who won the 2019 German Grand Prix?,answer,answer,True,race_result,race_result,True,True,,,True
+8,circuit + year -> race,Which driver gained the most places from the grid at Monza in 2021?,answer,answer,True,qualifying_grid,qualifying_grid,True,True,,,True
+9,basic,What was the fastest pit stop at the 2023 Qatar GP?,answer,answer,True,pit_stops,pit_stops,True,True,,,True
+10,two seasons,Which drivers changed teams between 2020 and 2021?,answer,answer,True,season_history,season_history,True,True,,,True
+11,basic,"How many Grands Prix has Spa hosted, and where is it?",answer,answer,True,circuit_info,circuit_info,True,True,,,True
+12,prediction,Predict Norris at the 2024 Miami Grand Prix from P5,prediction,prediction,True,podium_prediction,podium_prediction,True,True,,"Opening the prediction view for Lando Norris (#846), 2024 Miami Grand Prix (#1126), 2024, P5.",True
+13,accent + nickname,How many podiums did Checo Pérez get in 2023?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+14,typo,How many wins did Verstapen have in 2023?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+15,ambiguous name,How many points did Schumacher score in 2001?,clarify,clarify,True,driver_season_stats,driver_season_stats,True,True,,Which Schumacher do you mean: Ralf Schumacher (1997–2007) or Michael Schumacher (1991–2012)?,True
+16,ambiguous name -> answered,Michael,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+17,ambiguous name (no year),How many wins did Verstappen get at Monza?,clarify,clarify,True,driver_circuit_record,driver_circuit_record,True,True,,Which Verstappen do you mean: Jos Verstappen (1994–2003) or Max Verstappen (2015–2024)?,True
+18,shared surname narrowed by season,How many wins did Hill have in 1996?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+19,shared surname narrowed by other driver,Hamilton vs Rosberg: who came out ahead more often?,answer,answer,True,head_to_head,head_to_head,True,True,,,True
+20,missing entity,How many poles did Hamilton get?,clarify,clarify,True,qualifying_grid,qualifying_grid,True,True,,Which season do you mean? (for example '2021' or 'between 2014 and 2021'),True
+21,follow-up: new season,And in 2020?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+22,follow-up: new driver,What about Norris?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+23,follow-up: bare year,2021?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+24,follow-up: pronoun,How many points did he score in 2019?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+25,follow-up chain: team,What about McLaren?,answer,answer,True,constructor_performance,constructor_performance,True,True,,,True
+26,follow-up: race in another year,And in 2018?,answer,answer,True,race_result,race_result,True,True,,,True
+27,follow-up: second driver,What about Sainz?,answer,answer,True,head_to_head,head_to_head,True,True,,,True
+28,cache survives out-of-scope,And in 2021?,answer,answer,True,driver_season_stats,driver_season_stats,True,True,,,True
+29,out-of-scope: tyres,Which tyre compound did Verstappen start the 2021 Abu Dhabi Grand Prix on?,refusal,refusal,True,out_of_scope,out_of_scope,True,True,,"Sorry, I don't have that knowledge. My knowledge graph covers Formula 1 Grand Prix results, qualifying and pit stops from 1950 to 2024, but not tyres.",True
+30,out-of-scope: sprint,Who won the sprint race at the 2023 Brazilian Grand Prix?,refusal,refusal,True,out_of_scope,out_of_scope,True,True,,"Sorry, I don't have that knowledge. My knowledge graph covers Formula 1 Grand Prix results, qualifying and pit stops from 1950 to 2024, but not sprint races.",True
+31,out-of-scope: money,How much does Lewis Hamilton earn?,refusal,refusal,True,out_of_scope,out_of_scope,True,True,,"Sorry, I don't have that knowledge. My knowledge graph covers Formula 1 Grand Prix results, qualifying and pit stops from 1950 to 2024, but not money and contracts.",True
+32,out-of-scope: not F1,What is the best way to learn the guitar?,refusal,refusal,True,out_of_scope,out_of_scope,True,True,,"Sorry, I can only answer questions about Formula 1: my knowledge graph holds Grand Prix results, qualifying and pit stops from 1950 to 2024.",True
+33,out-of-scope: after 2024,Who won the 2025 Monaco Grand Prix?,refusal,refusal,True,out_of_scope,out_of_scope,True,True,,"Sorry, I don't have that knowledge. My knowledge graph covers Formula 1 Grand Prix results, qualifying and pit stops from 1950 to 2024, but not seasons outside 1950-2024.",True
+34,empty: race not in graph,Who won at Sepang in 2018?,empty,empty,True,race_result,race_result,True,True,,The knowledge graph has no data for that question,True
+35,empty: before pit-stop data (2011),What was the fastest pit stop at the 2005 Monaco Grand Prix?,answer,empty,True,pit_stops,pit_stops,True,True,,,True
+36,empty: driver had not debuted,How many points did Piastri score in 2020?,answer,empty,True,driver_season_stats,driver_season_stats,True,True,,,True
+37,two races at one circuit,Who won at the Red Bull Ring in 2020?,clarify,clarify,True,race_result,race_result,True,True,,That matches more than one race: 2020 Austrian Grand Prix or 2020 Styrian Grand Prix. Which one do you mean?,True
+38,renamed Grand Prix,Who won the 2023 Brazilian GP?,answer,answer,True,race_result,race_result,True,True,,,True
