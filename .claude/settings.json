@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./config.txt)",
+      "Read(./milestone2/config.txt)",
+      "Read(./.env)",
+      "Read(./.streamlit/secrets.toml)",
+      "Bash(git push origin Milestone3)",
+      "Bash(git push origin Milestone3_development)"
+    ]
+  }
+}

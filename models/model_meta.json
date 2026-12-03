@@ -1,0 +1,107 @@
+{
+  "model_name": "Gradient Boosting",
+  "features": [
+    "grid_pos",
+    "grid_rel",
+    "pit_lane_start",
+    "quali_pos",
+    "quali_gap_pct",
+    "grid_minus_quali",
+    "has_quali",
+    "drv_podium_rate_20",
+    "drv_finish_pct_20",
+    "drv_finish_rate_20",
+    "drv_career_podium_rate",
+    "con_podium_rate_20",
+    "con_finish_pct_20",
+    "con_mech_dnf_rate_20",
+    "drv_champ_pos",
+    "drv_champ_pts_share",
+    "drv_season_wins",
+    "con_champ_pos",
+    "con_champ_pts_share",
+    "is_season_opener",
+    "field_size",
+    "is_home",
+    "driver_age",
+    "career_starts"
+  ],
+  "feature_groups": {
+    "Grid": [
+      "grid_pos",
+      "grid_rel",
+      "pit_lane_start"
+    ],
+    "Qualifying": [
+      "quali_pos",
+      "quali_gap_pct",
+      "grid_minus_quali",
+      "has_quali"
+    ],
+    "Driver form": [
+      "drv_podium_rate_20",
+      "drv_finish_pct_20",
+      "drv_finish_rate_20",
+      "drv_career_podium_rate"
+    ],
+    "Constructor form": [
+      "con_podium_rate_20",
+      "con_finish_pct_20",
+      "con_mech_dnf_rate_20"
+    ],
+    "Standings": [
+      "drv_champ_pos",
+      "drv_champ_pts_share",
+      "drv_season_wins",
+      "con_champ_pos",
+      "con_champ_pts_share",
+      "is_season_opener"
+    ],
+    "Context": [
+      "field_size",
+      "is_home",
+      "driver_age",
+      "career_starts"
+    ]
+  },
+  "binary_features": [
+    "pit_lane_start",
+    "has_quali",
+    "is_season_opener",
+    "is_home"
+  ],
+  "numeric_features": [
+    "grid_pos",
+    "grid_rel",
+    "quali_pos",
+    "quali_gap_pct",
+    "grid_minus_quali",
+    "drv_podium_rate_20",
+    "drv_finish_pct_20",
+    "drv_finish_rate_20",
+    "drv_career_podium_rate",
+    "con_podium_rate_20",
+    "con_finish_pct_20",
+    "con_mech_dnf_rate_20",
+    "drv_champ_pos",
+    "drv_champ_pts_share",
+    "drv_season_wins",
+    "con_champ_pos",
+    "con_champ_pts_share",
+    "field_size",
+    "driver_age",
+    "career_starts"
+  ],
+  "threshold": 0.23348363048066922,
+  "form_window": 20,
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "shap_version": "0.54.1",
+  "shap_setup": {
+    "algorithm": "permutation",
+    "masker": "Independent",
+    "output": "podium probability",
+    "background_rows": 50,
+    "local_max_evals": 1960
+  }
+}
