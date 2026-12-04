@@ -21,7 +21,7 @@ import re
 from preprocessing.entities import find_entities, main_kind
 
 # Tie-break order: the most specific intent first.
-PRIORITY = ["podium_prediction", "head_to_head", "pit_stops", "qualifying_grid", "circuit_info",
+PRIORITY = ["front_row_conversion", "podium_prediction", "head_to_head", "pit_stops", "qualifying_grid", "circuit_info",
             "season_history", "race_result", "driver_circuit_record", "constructor_performance",
             "driver_season_stats"]
 
@@ -87,6 +87,7 @@ KEYWORDS: dict[str, list[tuple[str, float]]] = {
         (r"\b(calendar|rounds)\b", 2), (r"\bwhich drivers\b", 1),
         (r"\bwho (scored|had|got|won) the most\b", 3), (r"\bin the season\b", 0.5),
         (r"\b(topped|top of|led|leading|headed) the (standings|table|championship|points)\b", 3),
+        (r"\bwho led <year> (on|in) (grand prix )?points\b", 5),
         (r"\bstandings\b", 1.5),
         (r"\b(rookies?|debut(ed|s)?)\b", 1.5),
     ],
@@ -96,6 +97,10 @@ KEYWORDS: dict[str, list[tuple[str, float]]] = {
         (r"\bhow many (races|grands prix|grand prix|times|events)\b.*\b(held|hosted|run|staged|been)\b", 3),
         (r"\bfirst (race|grand prix|time|event)\b", 2), (r"\blast (race|grand prix|event)\b", 1.5),
         (r"\b(circuit|track|venue)\b", 1), (r"\btell me about <circuit>", 2), (r"\bin which\b", 0.5),
+    ],
+    "front_row_conversion": [
+        (r"\b(pole|p1|p2|front row)\b.*\bconvert\w*\b|\bgrid p[12] starts?\b", 12),
+        (r"\b(share|percentage|rate)\b.*\bpole starters made the podium\b", 12),
     ],
     "driver_circuit_record": STATS + [(r"\bat <circuit>", 1.5), (r"\b(track record|record at)\b", 2)],
     "constructor_performance": STATS + [
@@ -117,6 +122,7 @@ OOS_TOPICS = {
     "personal life": r"\b(girlfriend|wife|married|instagram|twitter|height|how tall|born|birthday|nickname)\b",
     "news after 2024": r"\b(next season|next year|upcoming|this weekend|tomorrow|news|rumou?rs?|latest)\b",
     "other racing series": r"\b(formula e|formula 2|f2|f3|indycar|nascar|motogp|wec|rally|wrc|karting)\b",
+    "other sports": r"\b(football|soccer|fifa|premier league)\b",
     "car technical details": r"\b(horsepower|top speed|downforce|car setup|aero(dynamics)?|engine suppliers?|fuel)\b",
 }
 F1_WORDS = re.compile(

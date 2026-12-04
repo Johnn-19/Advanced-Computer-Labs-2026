@@ -14,6 +14,7 @@ PROVIDERS = {
     'groq': ('https://api.groq.com/openai/v1/chat/completions', 'GROQ_API_KEY'),
     'openrouter': ('https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_API_KEY'),
     'gemini': ('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'GEMINI_API_KEY'),
+    'deepseek': ('https://api.deepseek.com/chat/completions', 'DEEPSEEK_API_KEY'),
 }
 MODELS = {
     'gemma-26b': ('openrouter', 'google/gemma-4-26b-a4b-it:free'),
@@ -21,8 +22,15 @@ MODELS = {
     'lfm-1.7b': ('openrouter', 'liquid/lfm-3-1.7b:free'),
     'nemotron-30b': ('openrouter', 'nvidia/nemotron-3.5-lightning:free'),
     'gemini-3.5-flash-lite': ('gemini', 'gemini-3.5-flash-lite'),
+    'gemini-3.8-flash': ('gemini', 'gemini-3.8-flash'),
+    'gemini-3.6-flash': ('gemini', 'gemini-3.6-flash'),
+    'gemini-4-hydrogen': ('gemini', 'gemini-4-hydrogen'),
+    'gemini-3.1-flash-lite': ('gemini', 'gemini-3.1-flash-lite'),
+    'deepseek-flash': ('deepseek', 'deepseek-flash'),
+    'deepseek-v4-pro': ('deepseek', 'deepseek-v4-pro'),
 }
 
+PAID_MODELS = frozenset({'deepseek-flash', 'deepseek-v4-pro'})
 DEFAULT_MODEL = 'nemotron-30b'
 
 
@@ -115,6 +123,8 @@ class LLMClient:
         payload = {'model': model_id, 'messages': list(messages), 'temperature': self.temperature}
         if provider in ('groq', 'gemini'):
             payload.update(max_completion_tokens=self.max_tokens, reasoning_effort='low')
+        elif provider == 'deepseek':
+            payload.update(max_tokens=self.max_tokens, thinking={'type': 'disabled'})
         else:
             payload.update(max_tokens=self.max_tokens, provider={'allow_fallbacks': False})
         request = Request(url, data=json.dumps(payload).encode(), method='POST',
@@ -148,7 +158,7 @@ class LLMClient:
     def complete_with_fallback(self, messages, model=DEFAULT_MODEL):
         if model not in MODELS:
             raise ValueError('Unknown model alias')
-        others = sorted((m for m in MODELS if m != model),
+        others = sorted((m for m in MODELS if m != model and m not in PAID_MODELS),
                         key=lambda m: MODELS[m][0] == MODELS[model][0])
         attempts = []
         for alias in [model] + others:

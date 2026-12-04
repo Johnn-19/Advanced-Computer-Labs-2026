@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+from time import perf_counter
 from unittest.mock import patch
 
 from prediction.features import build_features, load_tables
@@ -17,27 +18,33 @@ def check_prediction(explain=False, live=False):
     assert [row["feature"] for row in FORM_SPEC] == load_model()["features"]
     assert len(load_tables()["history"]) == 24551
     labels = set()
-    for case in cases:
+    for index, case in enumerate(cases, 1):
+        started = perf_counter()
         built = build_features(case["race_id"], case["driver_id"])
         scored = predict(built["row"])
         assert not scored["errors"] and scored["label"] == case["label"], case
         assert math.isclose(scored["proba"], case["proba"], abs_tol=0.0001), case
         labels.add(scored["label"])
+        details = ""
         if explain:
             import matplotlib
             matplotlib.use("Agg")
             from matplotlib import pyplot as plt
             from prediction.explain import explain_context
             out = explain_context(built["row"], context=built["context"] if live else {})
-            assert math.isclose(out["base"] + sum(out["shap"].values()), scored["proba"], abs_tol=1e-9)
-            assert len(out["shap"]) == 24 and out["figure"]
-            if live:
-                assert out["graph_facts"], out["graph_error"]
-                for evidence in out["graph_facts"].values():
-                    if evidence:
-                        assert evidence["Latest_Date"] < built["context"]["race_date"]
-            plt.close(out["figure"])
-        print(f"PASS {case['name']}: {scored['proba']:.4f}, {scored['label']}")
+            try:
+                error = abs(out["base"] + math.fsum(out["shap"].values()) - scored["proba"])
+                assert error <= 1e-9 and len(out["shap"]) == 24 and out["figure"]
+                if live:
+                    facts = [evidence for evidence in out["graph_facts"].values() if evidence]
+                    assert facts, out["graph_error"]
+                    assert all(evidence["Latest_Date"] < built["context"]["race_date"] for evidence in facts)
+                details = f", SHAP reconstruction error {error:.2e}"
+            finally:
+                plt.close(out["figure"])
+        print(f"PASS pred-{index:02} {case['name']}: {scored['proba']:.10f} "
+              f"(ref {case['proba']:.4f}), {scored['label']}, threshold {scored['threshold']:.10f}"
+              f"{details}, {perf_counter() - started:.2f}s")
     assert labels == {"Podium", "No podium"}
 
     perez = build_features(1112, 815)["row"]

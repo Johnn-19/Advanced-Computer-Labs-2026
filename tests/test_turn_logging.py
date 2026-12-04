@@ -17,11 +17,15 @@ from ui.turn_logging import append_event
 class LoggingTests(unittest.TestCase):
     def test_concurrent_appends_redact_credentials_and_preserve_values(self):
         sensitive = "fake-credential-used-in-test"
-        with tempfile.TemporaryDirectory() as temporary, patch.dict("os.environ", {"NEO4J_PASSWORD": sensitive}):
+        uri = "neo4j+s://sample.invalid"
+        settings = {"NEO4J_PASSWORD": sensitive, "NEO4J_URI": uri}
+        with tempfile.TemporaryDirectory() as temporary, patch.dict("os.environ", settings):
             path = Path(temporary) / "nested" / "turns.jsonl"
 
             def append(index):
-                append_event({"turn_id": index, "question": f"Contains {sensitive}",
+                append_event({"turn_id": index,
+                              "question": f"Contains {sensitive} and {uri}. Authorization: Bearer pasted-token",
+                              "headers": {"Authorization": "Bearer example-value", "api_key": "other-secret"},
                               "rows": [{"count": np.int64(15), "date": DateTime(2023, 1, 1, 1, 2, 3, 765432109),
                                         "point": WGS84Point((1, 2))}]}, path)
 
@@ -29,6 +33,10 @@ class LoggingTests(unittest.TestCase):
                 list(executor.map(append, range(8)))
             payload = path.read_text(encoding="utf-8")
         self.assertNotIn(sensitive, payload)
+        self.assertNotIn(uri, payload)
+        self.assertNotIn("example-value", payload)
+        self.assertNotIn("other-secret", payload)
+        self.assertNotIn("pasted-token", payload)
         records = [json.loads(line) for line in payload.splitlines()]
         self.assertEqual(sorted(record["turn_id"] for record in records), list(range(8)))
         row = records[0]["rows"][0]

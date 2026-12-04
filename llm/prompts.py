@@ -158,7 +158,7 @@ if __name__ == '__main__':
 
 QA_INTENTS = frozenset(('driver_season_stats', 'driver_circuit_record',
     'constructor_performance', 'head_to_head', 'race_result', 'qualifying_grid',
-    'pit_stops', 'season_history', 'circuit_info'))
+    'pit_stops', 'season_history', 'circuit_info', 'front_row_conversion'))
 EMPTY_REPLY = 'The knowledge graph has no data for that question'
 
 

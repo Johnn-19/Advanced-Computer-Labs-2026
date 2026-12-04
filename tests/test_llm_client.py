@@ -5,10 +5,11 @@ import unittest
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from unittest.mock import patch
-from llm.client import DEFAULT_MODEL, LLMClient, MODELS, load_keys
+from llm.client import DEFAULT_MODEL, LLMClient, MODELS, PAID_MODELS, load_keys
 
 MESSAGES = [{'role': 'user', 'content': 'Test question'}]
-KEYS = {'GROQ_API_KEY': 'fake-groq', 'OPENROUTER_API_KEY': 'fake-router', 'GEMINI_API_KEY': 'fake-gemini'}
+KEYS = {'GROQ_API_KEY': 'fake-groq', 'OPENROUTER_API_KEY': 'fake-router',
+        'GEMINI_API_KEY': 'fake-gemini', 'DEEPSEEK_API_KEY': 'fake-deepseek'}
 
 def response(request, timeout):
     payload = json.loads(request.data)
@@ -26,6 +27,9 @@ class ClientTests(unittest.TestCase):
         self.assertTrue(all(r.ok and r.total_tokens == 6 and r.actual_model == r.requested_model for r in results))
 
     def test_payloads(self):
+        paid_ids = {MODELS[alias][1] for alias in PAID_MODELS}
+        gemini_ids = {model_id for provider, model_id in MODELS.values() if provider == 'gemini'}
+
         def check(request, timeout):
             body = json.loads(request.data)
             self.assertEqual(timeout, 7)
@@ -34,13 +38,19 @@ class ClientTests(unittest.TestCase):
                 self.assertEqual(body['max_completion_tokens'], 50)
                 self.assertEqual(request.get_header('Authorization'), 'Bearer fake-groq')
             elif request.full_url == 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions':
-                self.assertEqual(body['model'], 'gemini-3.5-flash-lite')
+                self.assertIn(body['model'], gemini_ids)
                 self.assertEqual(body['max_completion_tokens'], 50)
                 self.assertEqual(request.get_header('Authorization'), 'Bearer fake-gemini')
                 self.assertNotIn('provider', body)
+            elif request.full_url == 'https://api.deepseek.com/chat/completions':
+                self.assertIn(body['model'], ('deepseek-flash', 'deepseek-v4-pro'))
+                self.assertEqual(body['max_tokens'], 50)
+                self.assertEqual(body['thinking'], {'type': 'disabled'})
+                self.assertEqual(request.get_header('Authorization'), 'Bearer fake-deepseek')
+                self.assertNotIn('provider', body)
             else:
                 self.assertEqual(body['max_tokens'], 50)
-                self.assertTrue(body['model'].endswith(':free'))
+                self.assertTrue(body['model'].endswith(':free') or body['model'] in paid_ids)
                 self.assertFalse(body['provider']['allow_fallbacks'])
             return response(request, timeout)
         self.assertTrue(all(r.ok for r in self.client(check, timeout=7, max_tokens=50, temperature=.3).compare(MESSAGES)))
@@ -76,7 +86,7 @@ class ClientTests(unittest.TestCase):
     def test_all_failed(self):
         final, attempts = LLMClient(keys={}, log_path=None).complete_with_fallback(MESSAGES)
         self.assertFalse(final.ok)
-        self.assertEqual(len(attempts), len(MODELS))
+        self.assertEqual({item.model for item in attempts}, MODELS.keys() - PAID_MODELS)
         self.assertEqual(final.display_text, 'API connection error')
 
     def test_logging_and_environment(self):
@@ -88,10 +98,12 @@ class ClientTests(unittest.TestCase):
             self.assertNotIn('Test question', log)
             self.assertNotIn('text', json.loads(log))
             env = Path(directory) / '.env'
-            env.write_text('GROQ_API_KEY=file-key\nOPENROUTER_API_KEY=router-key\nGEMINI_API_KEY=gemini-key\n')
+            env.write_text('GROQ_API_KEY=file-key\nOPENROUTER_API_KEY=router-key\n'
+                           'GEMINI_API_KEY=gemini-key\nDEEPSEEK_API_KEY=deepseek-key\n')
             with patch.dict('os.environ', {'GROQ_API_KEY': 'env-key'}, clear=True):
                 self.assertEqual(load_keys(env), {'GROQ_API_KEY': 'env-key',
-                    'OPENROUTER_API_KEY': 'router-key', 'GEMINI_API_KEY': 'gemini-key'})
+                    'OPENROUTER_API_KEY': 'router-key', 'GEMINI_API_KEY': 'gemini-key',
+                    'DEEPSEEK_API_KEY': 'deepseek-key'})
 
     def test_validation(self):
         with self.assertRaises(ValueError):

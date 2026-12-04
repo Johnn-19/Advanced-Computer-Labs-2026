@@ -202,7 +202,7 @@ STOP_WORDS = {
     "races", "raced", "racing", "season", "seasons", "year", "years", "driver", "drivers", "team",
     "teams", "constructor", "constructors", "circuit", "circuits", "track", "tracks", "grand",
     "prix", "pole", "poles", "position", "positions", "places", "place", "grid", "start",
-    "starts", "started", "starting", "finish", "finished", "finishes", "finishing", "average",
+    "starts", "starter", "starters", "started", "starting", "finish", "finished", "finishes", "finishing", "average",
     "fastest", "slowest", "stop", "stops", "pit", "pitstop", "pitstops", "qualifying", "qualified",
     "qualify", "champion", "championship", "title", "leader", "most", "more", "less", "least",
     "best", "worst", "better", "ahead", "behind", "often", "times", "between", "before", "after",
@@ -610,9 +610,10 @@ REQUIRED = {
     "head_to_head": [["driver_id", "driver2_id"]],
     "race_result": [["race_id"]],
     "qualifying_grid": [["race_id"], ["driver_id", "season"]],
-    "pit_stops": [["race_id"], ["driver_id", "season"]],
+    "pit_stops": [["race_id"]],
     "season_history": [["season"]],
     "circuit_info": [["circuit_id"]],
+    "front_row_conversion": [["circuit_id"]],
     "podium_prediction": [["driver_id", "race_id"]],
     "out_of_scope": [[]],
 }
@@ -620,7 +621,7 @@ INTENTS = list(REQUIRED)
 
 DRIVER_INTENTS = {"driver_season_stats", "driver_circuit_record", "head_to_head",
                   "qualifying_grid", "pit_stops", "podium_prediction", "race_result"}
-CIRCUIT_INTENTS = {"driver_circuit_record", "circuit_info"}
+CIRCUIT_INTENTS = {"driver_circuit_record", "circuit_info", "front_row_conversion"}
 RACE_INTENTS = {"race_result", "qualifying_grid", "pit_stops", "podium_prediction"}
 SEASON_INTENTS = {"driver_season_stats", "constructor_performance", "season_history",
                   "qualifying_grid", "pit_stops"}

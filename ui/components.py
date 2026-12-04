@@ -8,6 +8,8 @@ import streamlit as st
 from llm.client import MODELS
 
 STYLES = Path(__file__).with_name("styles.css")
+MODEL_OFF = "off"
+GEMINI_CHOICES = tuple(alias for alias, (provider, _) in MODELS.items() if provider == "gemini")
 SLOT_KEYS = {
     "driver": {"driver_id"}, "driver 2": {"driver2_id"}, "constructor": {"constructor_id"},
     "circuit": {"circuit_id"}, "race": {"race_id", "race_name"},
@@ -29,6 +31,8 @@ def empty_panel(title, detail):
 
 
 def model_id(alias):
+    if alias == MODEL_OFF:
+        return "Off (Model A only)"
     return MODELS[alias][1] if alias in MODELS else alias
 
 
@@ -40,10 +44,20 @@ def persist_widget(target, field, widget_key):
     target[field] = st.session_state[widget_key]
 
 
-def model_select(label, target, field, key, *, exclude=None):
-    options = [alias for alias in MODELS if alias != exclude]
-    st.selectbox(label, options, index=options.index(target[field]), format_func=model_id,
-                 key=key, on_change=persist_widget, args=(target, field, key))
+def model_select(label, target, field, key, *, exclude=None, allow_off=False):
+    options = [alias for alias in GEMINI_CHOICES if alias != exclude]
+    if allow_off:
+        options.insert(0, MODEL_OFF)
+
+    def save_selection():
+        selection = st.session_state[key]
+        target[field] = None if selection == MODEL_OFF else selection
+
+    selection = MODEL_OFF if target[field] is None else target[field]
+    if st.session_state.get(key) != selection:
+        st.session_state[key] = selection
+    st.selectbox(label, options, index=None, required=True, format_func=model_id,
+                 key=key, on_change=save_selection)
 
 
 def slot_provenance(label, debug, changed_slots):

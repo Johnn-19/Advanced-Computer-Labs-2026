@@ -2,10 +2,9 @@
 
 import streamlit as st
 
-from llm.prompts import qa_fallback, retrieval_context
 from ui.components import SLOT_KEYS, empty_panel, model_label, model_select, page_heading, persist_widget, slot_provenance
 from ui.retrieval_inspector import render_inspector
-from ui.session import clear_cache, new_conversation, queue_action, show_trace, toggle_inspector
+from ui.session import clear_cache, comparison_text, new_conversation, queue_action, show_trace, toggle_inspector
 
 EXAMPLES = (
     ("Driver season", "How many podiums did Leclerc get in 2022?"),
@@ -22,10 +21,10 @@ REPLY_LABELS = {
 def chat_sidebar(state):
     st.button("New conversation", key="new_conversation", width="stretch",
               on_click=new_conversation, args=(state,))
-    st.subheader("Compare models", anchor=False)
+    st.subheader("Language models", anchor=False)
     models = state["models"]
     model_select("Model A", models, "model_a", "chat_model_a", exclude=models["model_b"])
-    model_select("Model B", models, "model_b", "chat_model_b", exclude=models["model_a"])
+    model_select("Model B", models, "model_b", "chat_model_b", exclude=models["model_a"], allow_off=True)
     st.checkbox("Use few-shot examples", value=state["few_shot"], key="chat_few_shot",
                 on_change=persist_widget, args=(state, "few_shot", "chat_few_shot"))
     st.divider()
@@ -43,21 +42,12 @@ def chat_sidebar(state):
         st.caption("Ask a question to populate the cache. Follow-ups can reuse these entities.")
 
 
-def comparison_text(turn):
-    result = turn["result"]
-    answers = result["answers"]
-    if all(answer["ok"] for answer in answers.values()):
-        return {key: answer["text"] for key, answer in answers.items()}
-    trace = result["trace"]
-    context = retrieval_context(turn["question"], trace["intent"], trace["slots"], trace["result"])
-    return dict.fromkeys(answers, qa_fallback(context))
-
-
 def _answer_cards(state, turn):
     result = turn["result"]
-    texts = comparison_text(turn)
+    texts = turn["display_answers"] if "display_answers" in turn else comparison_text(turn)
     with st.container(key=f"answers-{turn['id']}"):
-        for letter, key, column in zip(("A", "B"), turn["models"], st.columns(2, gap="small")):
+        columns = st.columns(len(turn["models"]), gap="small")
+        for letter, key, column in zip(("A", "B"), turn["models"], columns):
             answer = result["answers"][key]
             with column, st.container(border=True, key=f"model-{letter.lower()}-{turn['id']}"):
                 st.caption(f"Model {letter} · {model_label(answer, turn['models'][key])}")

@@ -13,7 +13,7 @@ Pitwall combines a Formula 1 knowledge graph and two selectable LLMs with the sa
    if (-not (Test-Path .env)) { Copy-Item .env.example .env }
    ```
 
-   Keep an existing `.env` if already configured. In it, set `NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_PASSWORD` for the populated Milestone 2 graph. Set `NEO4J_DATABASE` only if a specific database is required. Set `OPENROUTER_API_KEY` for Nemotron, Gemma and LFM, and `GEMINI_API_KEY` for Gemini. Configure two distinct aliases or provider IDs using optional `MODEL_A` and `MODEL_B`. With no valid configuration the app defaults to Nemotron and Gemini. See [the model registry and contracts](INTEGRATION.md).
+   Keep an existing `.env` if already configured. In it, set `NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_PASSWORD` for the populated Milestone 2 graph. Set `NEO4J_DATABASE` only if a specific database is required. Set `GEMINI_API_KEY` for both views. Configure two distinct Gemini models using optional `MODEL_A` and `MODEL_B`. The app defaults to Gemini 3.5 Flash-Lite and Gemini 3.8 Flash. See [the model registry and contracts](INTEGRATION.md).
 
 2. Keep `USE_STUBS_RETRIEVAL=0` and `USE_STUBS_LLM=0` for live chat. Set either to `1` only for deliberate testing. The app will display a chat test-mode banner. Prediction uses the frozen model and live integrations in either configuration.
 
@@ -31,7 +31,7 @@ Pitwall combines a Formula 1 knowledge graph and two selectable LLMs with the sa
 
 ## Demonstrate both views
 
-- **Graph Assistant.** Ask “How many podiums did Leclerc get in 2022?” and then “And in 2020?” to see the driver inherited from the entity cache. Ask “Who was on the podium in the 2023 Italian Grand Prix?” to see a subgraph, the directed edge and node tables, relationship statements, Cypher and returned rows. Each answer keeps the model ID and evidence from its turn.
+- **Graph Assistant.** Ask “How many podiums did Leclerc get in 2022?” and then “And in 2020?” to see the driver inherited from the entity cache. Ask “Who was on the podium in the 2023 Italian Grand Prix?” to see a subgraph, the directed edge and node tables, relationship statements, Cypher and returned rows. Select **Off (Model A only)** under Model B to use one model. Each answer keeps the model ID and evidence from its turn.
 - **Podium Prediction.** Ask “Predict Norris at the 2024 Miami Grand Prix from grid P5” in chat. Review the editable training defaults in gray and click **Predict podium** to score. In manual mode the form opens blank. To reproduce an archive scenario, choose Max Verstappen and the 2023 Italian Grand Prix under **Historical driver and race**, then click **Load historical pre-race inputs** and **Predict podium**.
 
 The prediction form uses the 24 features and permitted bounds shipped with the model. Effective grid and relative grid derive from raw grid and field size. A pit-lane start uses raw grid 0. If qualifying is unavailable, enable the training defaults for its numeric fields while keeping the availability flag set to No. When explicitly loaded, archive form uses races strictly before the selected race, standings use the previous round, and grid, qualifying, age and venue flags use pre-race information. The actual finish is queried separately for display.

@@ -5,8 +5,9 @@
  "head_to_head": [["driver_id", "driver2_id"]],
  "race_result": [["race_id"]],
  "qualifying_grid": [["race_id"], ["driver_id", "season"]],
- "pit_stops": [["race_id"], ["driver_id", "season"]],
+ "pit_stops": [["race_id"]],
  "season_history": [["season"]],
  "circuit_info": [["circuit_id"]],
+ "front_row_conversion": [["circuit_id"]],
  "podium_prediction": [["driver_id", "race_id"]],
  "out_of_scope": [[]]}

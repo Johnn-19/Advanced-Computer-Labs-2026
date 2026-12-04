@@ -7,8 +7,9 @@ from uuid import uuid4
 
 import streamlit as st
 
-from llm.client import MODELS, resolve_model
+from llm.prompts import qa_fallback, retrieval_context
 from preprocessing.session import new_state
+from ui.components import GEMINI_CHOICES
 from ui.turn_logging import log_chat
 
 CHAT = "Graph Assistant"
@@ -17,17 +18,14 @@ log = logging.getLogger(__name__)
 
 
 def configured_models():
-    aliases = []
-    for setting, default in (("MODEL_A", "nemotron-30b"), ("MODEL_B", "gemini-3.5-flash-lite")):
-        try:
-            alias = resolve_model(os.environ.get(setting, "").strip() or default)
-        except ValueError:
-            alias = default
-        if alias in aliases:
-            alias = next(choice for choice in (default, "nemotron-30b", "gemini-3.5-flash-lite", *MODELS)
-                         if choice not in aliases)
-        aliases.append(alias)
-    return dict(zip(("model_a", "model_b"), aliases))
+    default_a, default_b = GEMINI_CHOICES[:2]
+    model_a = os.environ.get("MODEL_A", "").strip()
+    model_b = os.environ.get("MODEL_B", "").strip()
+    if model_a not in GEMINI_CHOICES:
+        model_a = default_a
+    if model_b not in GEMINI_CHOICES or model_b == model_a:
+        model_b = default_b if default_b != model_a else default_a
+    return {"model_a": model_a, "model_b": model_b}
 
 
 def initialize():
@@ -50,7 +48,18 @@ def initialize():
             "pending": None,
             "busy": False,
         }
-    return st.session_state.pitwall
+    state = st.session_state.pitwall
+    models = state["models"]
+    # A running session can still hold a selection from outside the visible catalog.
+    if models["model_b"] not in GEMINI_CHOICES:
+        models["model_b"] = None
+    if models["model_a"] not in GEMINI_CHOICES:
+        defaults = configured_models()
+        models["model_a"] = (defaults["model_b"] if defaults["model_a"] == models["model_b"]
+                             else defaults["model_a"])
+    if state["prediction_model"] not in GEMINI_CHOICES:
+        state["prediction_model"] = models["model_a"]
+    return state
 
 
 def show_view(state, view):
@@ -87,6 +96,16 @@ def new_conversation(state):
     state["pending"] = None
 
 
+def comparison_text(turn):
+    result = turn["result"]
+    answers = result.get("answers") or {}
+    if all(answer["ok"] for answer in answers.values()):
+        return {key: answer["text"] for key, answer in answers.items()}
+    trace = result["trace"]
+    context = retrieval_context(turn["question"], trace["intent"], trace["slots"], trace["result"])
+    return dict.fromkeys(answers, qa_fallback(context))
+
+
 def submit_chat(state, question, handle_message):
     question = (question or "").strip()
     if not question:
@@ -102,8 +121,10 @@ def submit_chat(state, question, handle_message):
         result = {"kind": "error", "reply": "The question could not be processed. Please try again.",
                   "debug": {"error": type(exc).__name__, "retrieval_skipped": None}}
 
-    turn = {"id": uuid4().hex, "question": question, "models": models, "few_shot": few_shot,
+    requested = {key: alias for key, alias in models.items() if alias is not None}
+    turn = {"id": uuid4().hex, "question": question, "models": requested, "few_shot": few_shot,
             "result": deepcopy(result)}
+    turn["display_answers"] = comparison_text(turn)
     state["turns"].append(turn)
     state["trace_id"] = turn["id"] if result["kind"] == "answer" and result.get("trace") else None
     if "cache_labels" in result:

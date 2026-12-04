@@ -9,10 +9,13 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
-from llm.client import MODELS
 from test_contracts import QUESTION, RESULT
 
 APP = Path(__file__).resolve().parents[1] / "app.py"
+MODEL_A = "gemini-3.5-flash-lite"
+MODEL_B = "gemini-3.8-flash"
+ALTERNATE_MODEL = "gemini-4-hydrogen"
+GEMINI_OPTIONS = {MODEL_A, MODEL_B, ALTERNATE_MODEL, "gemini-3.6-flash", "gemini-3.1-flash-lite"}
 
 
 class StreamlitTests(unittest.TestCase):
@@ -20,7 +23,7 @@ class StreamlitTests(unittest.TestCase):
         temporary = self.enterContext(tempfile.TemporaryDirectory())
         self.log = Path(temporary) / "turns.jsonl"
         self.enterContext(patch("ui.turn_logging.LOG_PATH", self.log))
-        self.enterContext(patch.dict("os.environ", {"MODEL_A": "nemotron-30b", "MODEL_B": "gemini-3.5-flash-lite"}))
+        self.enterContext(patch.dict("os.environ", {"MODEL_A": MODEL_A, "MODEL_B": MODEL_B}))
         self.retrieval = self.enterContext(patch("pipeline.run_template", return_value=RESULT))
         self.answer = self.enterContext(patch("pipeline.answer", side_effect=self.complete))
         self.app = AppTest.from_file(str(APP), default_timeout=30).run()
@@ -49,18 +52,17 @@ class StreamlitTests(unittest.TestCase):
         self.assertEqual(self.answer.call_count, 2)
         for call in self.answer.call_args_list:
             self.assertIs(call.args[3], RESULT)
-        self.assertEqual({call.args[4] for call in self.answer.call_args_list},
-                         {"nemotron-30b", "gemini-3.5-flash-lite"})
+        self.assertEqual({call.args[4] for call in self.answer.call_args_list}, {MODEL_A, MODEL_B})
         first = self.state["turns"][0]
-        self.assertIn("served/nemotron-30b", " ".join(item.value for item in self.app.caption))
-        self.app.selectbox(key="chat_model_a").select("lfm-1.7b").run()
-        self.assertNotIn(MODELS["lfm-1.7b"][1], self.app.selectbox(key="chat_model_b").options)
+        self.assertIn(f"served/{MODEL_A}", " ".join(item.value for item in self.app.caption))
+        self.app.selectbox(key="chat_model_a").select(ALTERNATE_MODEL).run()
+        self.assertNotIn(ALTERNATE_MODEL, self.app.selectbox(key="chat_model_b").options)
         self.app.button(key=f'trace_{first["id"]}').click().run()
         self.app.button(key="toggle_inspector").click().run()
         self.app.button(key="nav_podium").click().run()
         self.app.button(key="nav_graph").click().run()
         self.assertFalse(self.app.exception)
-        self.assertEqual(self.app.selectbox(key="chat_model_a").value, "lfm-1.7b")
+        self.assertEqual(self.app.selectbox(key="chat_model_a").value, ALTERNATE_MODEL)
         self.assertEqual(self.answer.call_count, 2)
         self.assertEqual(len(self.records()), 1)
         self.submit("And in 2020?")
@@ -69,7 +71,7 @@ class StreamlitTests(unittest.TestCase):
         self.assertIn("driver_id", self.state["turns"][-1]["result"]["debug"]["filled_from_cache"])
         self.assertIn("From cache", " ".join(item.value for item in self.app.caption))
         self.assertEqual(first["result"]["trace"]["slots"]["year_from"], 2022)
-        self.assertEqual(first["models"]["model_a"], "nemotron-30b")
+        self.assertEqual(first["models"]["model_a"], MODEL_A)
         self.assertEqual(self.records()[1]["answers"]["model_a"]["in_tokens"], None)
         self.assertEqual(self.records()[1]["answers"]["model_a"]["out_tokens"], 7)
 
@@ -113,7 +115,41 @@ class StreamlitTests(unittest.TestCase):
         self.assertNotIn("private connection information", self.log.read_text(encoding="utf-8"))
         self.assertEqual(self.records()[-1]["retrieval_skipped"], False)
 
-    def test_both_columns_fall_back_when_any_call_fails(self):
+    def test_football_refusal_abandons_clarification_without_changing_slots(self):
+        self.submit("How many podiums did Schumacher get in 2001?")
+        cache = dict(self.state["pipeline"]["cache"])
+        self.submit("I don't know")
+        self.assertIsNotNone(self.state["pipeline"]["pending_clarification"])
+        self.assertEqual(self.state["turns"][-1]["result"]["kind"], "clarify")
+        self.submit("Who won the FIFA World Cup?")
+        self.assertIsNone(self.state["pipeline"]["pending_clarification"])
+        self.assertEqual(self.state["pipeline"]["cache"], cache)
+        self.assertEqual(self.state["turns"][-1]["result"]["kind"], "refusal")
+        self.assertFalse(self.app.tabs)
+        self.retrieval.assert_not_called()
+        self.answer.assert_not_called()
+
+    def test_pit_stop_request_with_a_driver_and_season_asks_for_a_race(self):
+        self.submit("How many pit stops did Hamilton make in 2023?")
+        self.assertEqual(self.state["turns"][-1]["result"]["kind"], "clarify")
+        self.assertIn("race", self.state["turns"][-1]["result"]["reply"].lower())
+        self.retrieval.assert_not_called()
+        self.answer.assert_not_called()
+
+    def test_existing_historical_templates_route_through_the_app(self):
+        for question, intent in (
+            ("Who led 2021 on Grand Prix points?", "season_history"),
+            ("What share of Silverstone pole starters made the podium after 2019?", "front_row_conversion"),
+        ):
+            with self.subTest(intent=intent):
+                self.retrieval.return_value = {**RESULT, "template": intent}
+                self.submit(question)
+                self.assertEqual(self.retrieval.call_args.args[0], intent)
+                self.assertIsNone(self.retrieval.call_args.args[1]["driver_id"])
+                self.assertEqual(self.state["turns"][-1]["result"]["kind"], "answer")
+
+    def test_either_failure_displays_shared_fallback_and_preserves_provider_answers(self):
+        models = (MODEL_A, MODEL_B)
         for failed in ({0}, {1}, {0, 1}):
             with self.subTest(failed=failed):
                 self.app.button(key="new_conversation").click().run()
@@ -122,16 +158,69 @@ class StreamlitTests(unittest.TestCase):
                     {"ok": False, "text": "private provider error", "llm_called": index != 0,
                      "error_code": "missing_key" if index == 0 else "http_429"}
                     if index in failed else self.complete(None, None, None, None, model)
-                    for index, model in enumerate(("nemotron-30b", "gemini-3.5-flash-lite"))
+                    for index, model in enumerate(models)
                 ]
                 self.submit(QUESTION)
                 self.assertEqual(self.answer.call_count, 2)
-                rows = [node.value for node in self.app.markdown if "Retrieved facts" in node.value]
-                self.assertEqual(len(rows), 2)
-                self.assertEqual(rows[0], rows[1])
-                self.assertIn("Charles Leclerc", rows[0])
+                markdown = [node.value for node in self.app.markdown]
+                cards = [value for value in markdown if value.startswith(("Retrieved facts:", "Answer from "))]
+                self.assertEqual(len(cards), 2)
+                self.assertEqual(cards[0], cards[1])
+                self.assertTrue(cards[0].startswith("Retrieved facts:"))
+                self.assertIn("Charles Leclerc", cards[0])
+                self.assertNotIn("private provider error", markdown)
                 self.assertEqual([error.value for error in self.app.error], ["API connection error"] * len(failed))
-                self.assertEqual(self.records()[-1]["answers"]["model_a"]["requested_model"], "nemotron-30b")
+                event = self.records()[-1]
+                self.assertTrue(event["display_fallback"])
+                self.assertEqual(list(event["display_answers"].values()), cards)
+                for index, (key, answer) in enumerate(event["answers"].items()):
+                    self.assertEqual(answer["requested_model"], models[index])
+                    if index not in failed:
+                        self.assertEqual(answer["text"], f"Answer from {models[index]}")
+
+    def test_model_b_is_optional_and_earlier_turns_keep_their_models(self):
+        self.submit(QUESTION)
+        first = self.state["turns"][0]
+        self.app.selectbox(key="chat_model_b").select("off").run()
+        self.assertIsNone(self.state["models"]["model_b"])
+        self.assertIn(MODEL_B, self.app.selectbox(key="chat_model_a").options)
+        self.app.button(key="nav_podium").click().run()
+        self.app.button(key="nav_graph").click().run()
+        self.assertEqual(self.app.selectbox(key="chat_model_b").value, "off")
+        self.assertEqual(self.answer.call_count, 2)
+
+        self.submit("And in 2020?")
+        second = self.state["turns"][-1]
+        self.assertEqual(self.retrieval.call_count, 2)
+        self.assertEqual(self.answer.call_count, 3)
+        self.assertEqual(self.answer.call_args.args[4], MODEL_A)
+        self.assertEqual(set(first["result"]["answers"]), {"model_a", "model_b"})
+        self.assertEqual(set(second["result"]["answers"]), {"model_a"})
+        record = self.records()[-1]
+        self.assertEqual(record["requested_models"], {"model_a": MODEL_A})
+        self.assertEqual(set(record["answers"]), {"model_a"})
+        self.assertEqual(sum(item.value.startswith("Model B ·") for item in self.app.caption), 1)
+
+        self.app.selectbox(key="chat_model_b").select(MODEL_B).run()
+        self.assertEqual(self.answer.call_count, 3)
+        self.submit(QUESTION)
+        self.assertEqual(self.answer.call_count, 5)
+        self.assertEqual(sum(item.value.startswith("Model B ·") for item in self.app.caption), 2)
+
+    def test_selectors_only_offer_gemini_and_reset_hidden_selections(self):
+        self.state["models"].update(model_a="deepseek-flash", model_b="nemotron-30b")
+        self.state["prediction_model"] = "lfm-1.7b"
+        self.app.run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.selectbox(key="chat_model_a").value, MODEL_A)
+        self.assertEqual(set(self.app.selectbox(key="chat_model_a").options), GEMINI_OPTIONS)
+        self.assertEqual(self.app.selectbox(key="chat_model_b").value, "off")
+        self.assertEqual(set(self.app.selectbox(key="chat_model_b").options),
+                         (GEMINI_OPTIONS - {MODEL_A}) | {"Off (Model A only)"})
+        self.app.button(key="nav_podium").click().run()
+        self.assertEqual(self.app.selectbox(key="prediction_model_widget").value, MODEL_A)
+        self.assertEqual(set(self.app.selectbox(key="prediction_model_widget").options), GEMINI_OPTIONS)
+        self.answer.assert_not_called()
 
     def test_graph_and_raw_values_render_from_the_saved_turn(self):
         graph = {"nodes": [{"id": "Result:1", "type": "Result", "label": "P1", "properties": {"position": 1}},

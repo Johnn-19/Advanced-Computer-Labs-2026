@@ -50,7 +50,7 @@ def _edit_field(scenario, field, key, advanced):
     target = scenario["overrides"] if advanced else scenario["inputs"]
     target[field] = st.session_state[key]
     if not advanced:
-        scenario["source"][field] = "user" if target[field] is not None else None
+        scenario["source"][field] = "user"
     invalidate(scenario)
 
 
@@ -125,6 +125,9 @@ def _context_picker(state, scenario):
             st.text(f'Constructor · {names["constructor"]}')
         if scenario["context"]:
             st.caption(f'Pre-race cutoff · {scenario["context"]["race_date"]}')
+        if scenario["source"].get("field_size") == "computed":
+            st.caption("The archive infers field size from grid and qualifying records. "
+                       "Use the announced field size when entry records are incomplete.")
         st.button("Load historical pre-race inputs", disabled=not {"driver_id", "race_id"} <= ids.keys(),
                   on_click=queue_action, args=(state, "history"))
 

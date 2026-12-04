@@ -22,6 +22,8 @@ log = logging.getLogger(__name__)
 _plot_lock = Lock()
 SPEC = {field["feature"]: field for field in FORM_SPEC}
 DERIVED = tuple(key for key, field in SPEC.items() if field["derived"] or key == "grid_pos")
+INPUT_FIELDS = (SPEC.keys() - set(DERIVED)) | {"grid", "has_quali"}
+OVERRIDE_FIELDS = set(DERIVED) - {"has_quali"}
 QUALIFYING = ("quali_pos", "quali_gap_pct", "grid_minus_quali")
 CONTEXT_IDS = ("race_id", "driver_id", "constructor_id")
 
@@ -124,6 +126,9 @@ def assemble_row(scenario, defaults):
     source["has_quali"] = scenario["source"].get("has_quali")
 
     errors = []
+    unexpected = (inputs.keys() - INPUT_FIELDS) | (overrides.keys() - OVERRIDE_FIELDS)
+    if unexpected:
+        errors.append("Unexpected fields: " + ", ".join(sorted(unexpected)))
     if has_quali == 0:
         for key in QUALIFYING:
             supplied = overrides.get(key) if key in DERIVED else inputs.get(key)
@@ -133,11 +138,8 @@ def assemble_row(scenario, defaults):
             source[key] = "default" if row[key] is not None else None
         if not scenario["allow_defaults"]:
             errors.append("Enable training defaults for unavailable qualifying inputs or provide qualifying data.")
-    elif has_quali == 1 and row["quali_gap_pct"] is None and scenario["allow_defaults"]:
-        row["quali_gap_pct"], source["quali_gap_pct"] = defaults.get("quali_gap_pct"), "default"
-
     for key, value in overrides.items():
-        if value is None:
+        if key not in OVERRIDE_FIELDS or value is None:
             continue
         expected, numeric = _number(row.get(key)), _number(value)
         if expected is None or numeric is None or not isclose(numeric, expected, rel_tol=0, abs_tol=1e-6):
@@ -221,6 +223,11 @@ def _score(scenario, model_id, few_shot, event):
             result["stages"]["explanation"] = type(exc).__name__
         event["evidence"] = result["evidence"]
         event["explanation"] = answer_metadata(result["explanation"], model_id)
+        if result["explanation"] is not None and not result["explanation"]["evidence_valid"]:
+            result.update(evidence=None, image=None)
+            result["stages"]["shap"] = "invalid_prediction_evidence"
+    else:
+        event["skipped_stages"]["explanation"] = "shap_unavailable"
     # Actual finish is queried only after the score and explanation have been assembled.
     ids = scenario["ids"]
     if ids.get("race_id") is not None and ids.get("driver_id") is not None:
@@ -229,6 +236,8 @@ def _score(scenario, model_id, few_shot, event):
         except Exception as exc:
             log.warning("Historical finish lookup failed (%s).", type(exc).__name__)
             result["stages"]["actual_finish"] = type(exc).__name__
+    else:
+        event["skipped_stages"]["actual_finish"] = "no_driver_and_race"
     event.update(actual_finish=result["actual"], kind="scored")
     scenario["result"] = result
 
@@ -242,7 +251,8 @@ def submit_prediction(state):
              "inputs": dict(scenario["inputs"]), "overrides": dict(scenario["overrides"]),
              "ids": dict(scenario["ids"]), "prefill": scenario["prefill"], "question": scenario["question"],
              "allow_qualifying_defaults": scenario["allow_defaults"], "row": None, "provenance": None,
-             "context": None, "prediction": None, "explanation": None, "errors": []}
+             "context": None, "prediction": None, "explanation": None,
+             "skipped_stages": {}, "errors": []}
     try:
         _score(scenario, model_id, few_shot, event)
     except Exception as exc:
@@ -250,4 +260,9 @@ def submit_prediction(state):
         scenario["errors"] = ["The saved model could not return a prediction. Please try again."]
         event.update(kind="error", errors=scenario["errors"], error=type(exc).__name__)
     finally:
+        if event["kind"] != "scored":
+            reason = "validation" if event["kind"] == "invalid" and event["prediction"] is None else "score_unavailable"
+            event["skipped_stages"].update(dict.fromkeys(("shap", "explanation", "actual_finish"), reason))
+            if event["prediction"] is None:
+                event["skipped_stages"]["score"] = reason
         append_event(event)

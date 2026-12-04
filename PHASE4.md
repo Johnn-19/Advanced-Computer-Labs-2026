@@ -2,7 +2,7 @@
 
 The app runs from `app.py` on `Milestone3_Aswar`. Work started from `fd1b609` with a clean worktree. See [README.md](README.md) for live launch instructions.
 
-- **Graph Assistant** uses the existing conversation controller. Each grounded turn stores the selected models and a deep copy of its evidence. When a provider fails, both cards use the same reading of the returned rows. Only failed calls show **API connection error**.
+- **Graph Assistant** uses the existing conversation controller. Model B is optional. Each grounded turn stores the selected models and a deep copy of its evidence. Successful cards show the model's answer. Failed cards show **API connection error** and a deterministic reading of the returned rows.
 - **Podium Prediction** has 24 model inputs. Chat handoffs use frozen imputer defaults for unsupplied inputs, with the qualifying availability flag kept separate. The historical loader is explicit. Changing the driver or race starts a fresh form. Derived overrides must agree with the inputs that determine them. The scored snapshot stores the saved model's threshold and a local SHAP image. Actual finish is queried separately after the explanation step.
 - **Turn logs** use ignored `logs/pitwall_turns.jsonl`. Records include the question or submission, provenance, retrieval, prompts, answers and available request metrics. Local write failures go to server diagnostics.
 
@@ -13,7 +13,7 @@ The integration adds slot provenance to the pipeline, enables real backends by d
 | Command | Result |
 | --- | --- |
 | `python -m unittest discover -s tests -v` at baseline | 42 passed, 4 failed. The failing fixtures referenced retired model aliases or an obsolete provider key. |
-| `python -m unittest discover -s tests -v` after implementation | 62 passed, including the repaired baseline fixtures and new Streamlit, prediction and logging tests. |
+| `python -m unittest discover -s tests -v` after implementation | 64 passed, including the repaired baseline fixtures and new Streamlit, prediction and logging tests. |
 | `python -m preprocessing.selftest` | All 23 checks passed. Uses explicit chat stubs. |
 | `python -m prediction.selftest --shap` | All six historical cases passed with the frozen model, plus form validation and target-race outcome isolation. |
 | `python -m prediction.selftest --shap --live` | The same local checks and all 42 live Neo4j retrieval fixtures passed, including the separate actual-finish lookup. |

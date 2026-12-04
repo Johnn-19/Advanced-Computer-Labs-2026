@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from prediction.model import load_model, training_defaults
+from ui.prediction import _edit_field
 from ui.prediction_state import (SPEC, assemble_row, chat_scenario, load_history, new_scenario,
                                  submit_prediction)
 
@@ -50,12 +51,17 @@ class PredictionTests(unittest.TestCase):
 
     def test_invalid_values_never_score(self):
         with patch("ui.prediction_state.predict") as predict, patch("ui.prediction_state.explain_context") as shap:
-            for edits, overrides in [
+            invalid = [
                 ({"grid": None}, {}), ({"grid": 23, "field_size": 20}, {}),
                 ({"drv_podium_rate_20": float("nan")}, {}), ({"is_home": 2}, {}),
+                ({"driver_age": float("inf")}, {}), ({"career_starts": 2.5}, {}),
+                ({"driver_age": "unavailable"}, {}), ({"career_starts": 10**400}, {}),
                 ({"driver_age": 100}, {}), ({"has_quali": 1, "quali_pos": 35}, {}),
                 ({"quali_pos": 1, "has_quali": 0}, {}), ({}, {"grid_rel": 0.8}),
-            ]:
+                ({"has_quali": 1, "quali_gap_pct": None}, {}),
+                ({"actual_finish": 1}, {}), ({}, {"driver_age": 22}),
+            ]
+            for edits, overrides in invalid:
                 with self.subTest(edits=edits, overrides=overrides):
                     self.state["prediction"] = chat_scenario("Predict Max", {"grid": 5}, {})
                     self.state["prediction"]["inputs"].update(edits)
@@ -65,7 +71,45 @@ class PredictionTests(unittest.TestCase):
                     self.assertIsNone(self.state["prediction"]["result"])
             predict.assert_not_called()
             shap.assert_not_called()
-            self.assertEqual(self.event.call_count, 8)
+            self.assertEqual(self.event.call_count, len(invalid))
+
+    def test_missing_model_stops_before_explanation_and_graph(self):
+        self.scenario.update(allow_defaults=False)
+        self.scenario["inputs"].update(has_quali=1)
+        with patch("ui.prediction_state.load_model", side_effect=FileNotFoundError), \
+                patch("ui.prediction_state.predict") as predict, \
+                patch("ui.prediction_state.explain_context") as shap, \
+                patch("ui.prediction_state.explain_prediction") as explain, \
+                patch("ui.prediction_state.actual_finish") as actual:
+            submit_prediction(self.state)
+        for stage in (predict, shap, explain, actual):
+            stage.assert_not_called()
+        self.assertIsNone(self.scenario["result"])
+        self.assertEqual(self.event.call_args.args[0]["error"], "FileNotFoundError")
+
+    def test_cleared_qualifying_gap_survives_reloading_archive_inputs(self):
+        load_history(self.scenario)
+        self.assertEqual(self.scenario["inputs"]["has_quali"], 1)
+        with patch("ui.prediction.st.session_state", {"field": None}):
+            _edit_field(self.scenario, "quali_gap_pct", "field", False)
+        load_history(self.scenario)
+        self.assertIsNone(self.scenario["inputs"]["quali_gap_pct"])
+        self.assertEqual(self.scenario["source"]["quali_gap_pct"], "user")
+        _, _, errors = assemble_row(self.scenario, self.defaults)
+        self.assertIn("Qualifying gap to pole is required.", errors)
+
+    def test_invalid_shap_is_hidden_and_never_sent_to_provider(self):
+        with patch("ui.prediction_state._local_explanation", return_value=({"base": -1}, b"png")), \
+                patch("llm.client.LLMClient.complete") as complete, \
+                patch("ui.prediction_state.actual_finish", return_value=None):
+            submit_prediction(self.state)
+        complete.assert_not_called()
+        result = self.scenario["result"]
+        self.assertIsNotNone(result["prediction"]["proba"])
+        self.assertIsNone(result["image"])
+        self.assertIsNone(result["evidence"])
+        self.assertFalse(result["explanation"]["evidence_valid"])
+        self.assertEqual(self.event.call_args.args[0]["evidence"], {"base": -1})
 
     def test_real_model_historical_classes_and_frozen_order(self):
         cases = json.loads(Path("data/prediction_cases.json").read_text(encoding="utf-8"))

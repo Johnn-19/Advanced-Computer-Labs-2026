@@ -49,7 +49,7 @@ DEFAULT_MODEL_B = os.getenv("MODEL_B") or "gemini-3.5-flash-lite"
 
 INTENT_HELP = ("driver season stats, a driver's record at a circuit, team performance and "
                "reliability, head-to-head comparisons, race results, qualifying and grid, pit stops, "
-               "season history, circuit facts, and podium predictions")
+               "season history, circuit facts, front-row podium conversion, and podium predictions")
 
 
 def _result(kind: str, state: dict, old_cache: dict, reply: str | None = None, **extra) -> dict:
@@ -126,11 +126,13 @@ def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, 
     if result.get("empty") or not result.get("rows"):
         return _result("empty", state, old_cache, EMPTY_REPLY, trace=trace, debug=debug)
 
-    model_a = state.get("model_a") or DEFAULT_MODEL_A
-    model_b = state.get("model_b") or DEFAULT_MODEL_B
+    models = {"model_a": state.get("model_a") or DEFAULT_MODEL_A}
+    model_b = state.get("model_b", DEFAULT_MODEL_B)
+    if model_b is not None:
+        models["model_b"] = model_b or DEFAULT_MODEL_B
     few_shot = bool(state.get("few_shot", False))
     answers = {}
-    for key, model_id in (("model_a", model_a), ("model_b", model_b)):
+    for key, model_id in models.items():
         try:
             answers[key] = _normalise_answer(
                 answer(question, intent, slots, result, model_id, few_shot=few_shot), result, model_id)
@@ -141,6 +143,8 @@ def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, 
 
 def handle_message(text: str, state: dict) -> dict:
     """Process one user message. `state` is updated in place (cache, pending clarification).
+
+    Set state["model_b"] to None to request only Model A.
 
     Returns {"kind": answer | clarify | refusal | empty | prediction | error,
              "reply", "answers", "trace", "cache", "cache_labels", "changed_slots", "prefill", "debug"}

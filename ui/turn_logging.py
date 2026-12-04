@@ -16,7 +16,11 @@ from llm.client import MODELS
 LOG_PATH = Path(__file__).resolve().parents[1] / "logs" / "pitwall_turns.jsonl"
 log = logging.getLogger(__name__)
 _write_lock = Lock()
-_sensitive = re.compile(r"(?:_API_KEY|_PASSWORD|_TOKEN|_SECRET)$", re.IGNORECASE)
+_sensitive = re.compile(r"(?:^|[_-])(?:api[_-]key|password|token|secret)$|^authorization$", re.IGNORECASE)
+_connection_text = re.compile(
+    r"""\b(?:authorization\s*:\s*(?:bearer|basic)\s+|(?:neo4j|bolt)(?:\+s(?:sc)?)?://)[^\s"'<>]+""",
+    re.IGNORECASE,
+)
 
 
 def json_value(value):
@@ -50,6 +54,7 @@ def _redact(value, secrets):
     if isinstance(value, list):
         return [_redact(item, secrets) for item in value]
     if isinstance(value, str):
+        value = _connection_text.sub("[redacted]", value)
         for secret in secrets:
             value = value.replace(secret, "[redacted]")
     return value
@@ -59,7 +64,8 @@ def append_event(event, path=None):
     """Append once within this process. Keep write failures in server diagnostics."""
     path = LOG_PATH if path is None else path
     try:
-        secrets = sorted({value for key, value in os.environ.items() if _sensitive.search(key) and value},
+        secrets = sorted({value for key, value in os.environ.items()
+                          if value and (_sensitive.search(key) or key == "NEO4J_URI")},
                          key=len, reverse=True)
         payload = {"timestamp": datetime.now(timezone.utc).isoformat(), **json_value(event)}
         line = json.dumps(_redact(payload, secrets), ensure_ascii=False, allow_nan=False)
@@ -86,6 +92,13 @@ def log_chat(session_id, turn):
     retrieval = trace.get("result")
     debug = result.get("debug") or {}
     answers = result.get("answers") or {}
+    retrieval_skipped = debug.get("retrieval_skipped", retrieval is None)
+    llm_skipped = all(answer.get("llm_called") is False for answer in answers.values())
+    skipped_stages = {}
+    if retrieval_skipped:
+        skipped_stages["retrieval"] = "race_not_found" if trace and result["kind"] == "empty" else result["kind"]
+    if llm_skipped:
+        skipped_stages["llm"] = "no_provider_request" if answers else result["kind"]
     append_event({
         "event": "chat", "session_id": session_id, "turn_id": turn["id"],
         "question": turn["question"], "kind": result["kind"], "reply": result.get("reply"),
@@ -97,8 +110,10 @@ def log_chat(session_id, turn):
         "cache_labels": result.get("cache_labels"),
         "changed_slots": result.get("changed_slots"), "debug": debug,
         "prefill": result.get("prefill"), "retrieval": retrieval,
-        "retrieval_skipped": debug.get("retrieval_skipped", retrieval is None),
-        "llm_skipped": all(answer.get("llm_called") is False for answer in answers.values()),
+        "retrieval_skipped": retrieval_skipped, "llm_skipped": llm_skipped,
+        "skipped_stages": skipped_stages,
         "answers": {key: answer_metadata(answers.get(key), alias) for key, alias in turn["models"].items()},
+        "display_answers": turn.get("display_answers"),
+        "display_fallback": any(not answer["ok"] for answer in answers.values()),
         "prompt_strategy": "few_shot" if turn["few_shot"] else "zero_shot",
     })

@@ -90,7 +90,7 @@ def validation_errors(row: dict) -> list[str]:
             continue
         try:
             number = float(value)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             errors.append(f"{label} must be numeric.")
             continue
         if not isfinite(number):
