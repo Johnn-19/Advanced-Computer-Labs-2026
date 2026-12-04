@@ -21,11 +21,16 @@ MODELS = {
     'gemma-31b': ('openrouter', 'google/gemma-4-31b-it:free'),
     'lfm-1.7b': ('openrouter', 'liquid/lfm-3-1.7b:free'),
     'nemotron-30b': ('openrouter', 'nvidia/nemotron-3.5-lightning:free'),
+    'nemotron-super-vl': ('openrouter', 'nvidia/nemotron-3.5-super-vl:free'),
+    'nemotron-ultra': ('openrouter', 'nvidia/nemotron-3-ultra-550b-a55b:free'),
+    'nemotron-nano-omni': ('openrouter', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'),
+    'flint-1.1': ('openrouter', 'recursive/flint-v1.1:free'),
     'gemini-3.5-flash-lite': ('gemini', 'gemini-3.5-flash-lite'),
     'gemini-3.8-flash': ('gemini', 'gemini-3.8-flash'),
     'gemini-3.6-flash': ('gemini', 'gemini-3.6-flash'),
     'gemini-4-hydrogen': ('gemini', 'gemini-4-hydrogen'),
     'gemini-3.1-flash-lite': ('gemini', 'gemini-3.1-flash-lite'),
+    'gemini-2.5-flash-lite': ('gemini', 'gemini-2.5-flash-lite'),
     'deepseek-flash': ('deepseek', 'deepseek-flash'),
     'deepseek-v4-pro': ('deepseek', 'deepseek-v4-pro'),
 }
@@ -189,13 +194,14 @@ def skipped_answer(model_id, text, reason, messages=()):
 
 
 def answer(question: str, intent: str, slots: dict, result: dict, model_id: str,
-           few_shot: bool = False) -> dict:
+           few_shot: bool = False, *, prepared_context=...) -> dict:
     """John's public QA interface; exactly one requested model per call."""
     from llm.prompts import retrieval_context, build_messages, qa_fallback, EMPTY_REPLY
     if intent in ('out_of_scope', 'podium_prediction'):
         return skipped_answer(model_id, 'This question must be routed by the conversation pipeline.', 'not_qa')
     try:
-        context = retrieval_context(question, intent, slots, result)
+        context = (retrieval_context(question, intent, slots, result)
+                   if prepared_context is ... else prepared_context)
         if not context.rows:
             return skipped_answer(model_id, EMPTY_REPLY, 'no_data')
         fallback = qa_fallback(context)

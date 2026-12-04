@@ -6,7 +6,7 @@ Turns the retrieved rows into a plain sentence, like the real fallback will.
 
 
 def answer(question: str, intent: str, slots: dict, result: dict, model_id: str,
-           few_shot: bool = False) -> dict:
+           few_shot: bool = False, *, prepared_context=...) -> dict:
     rows = result.get("rows") or []
     parts = ["; ".join(f"{k}: {v}" for k, v in row.items()) for row in rows[:5]]
     text = "From the knowledge graph: " + " | ".join(parts) if parts else "No rows."

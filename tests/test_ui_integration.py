@@ -5,17 +5,22 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from time import monotonic
 from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
+from llm.client import MODELS
 from test_contracts import QUESTION, RESULT
 
 APP = Path(__file__).resolve().parents[1] / "app.py"
 MODEL_A = "gemini-3.5-flash-lite"
-MODEL_B = "gemini-3.8-flash"
-ALTERNATE_MODEL = "gemini-4-hydrogen"
-GEMINI_OPTIONS = {MODEL_A, MODEL_B, ALTERNATE_MODEL, "gemini-3.6-flash", "gemini-3.1-flash-lite"}
+MODEL_B = "nemotron-super-vl"
+ALTERNATE_MODEL = "flint-1.1"
+FREE_OPTIONS = {MODELS[alias][1] for alias in (
+    MODEL_A, MODEL_B, ALTERNATE_MODEL, "nemotron-30b", "nemotron-ultra", "nemotron-nano-omni", "lfm-1.7b",
+    "gemini-2.5-flash-lite",
+)}
 
 
 class StreamlitTests(unittest.TestCase):
@@ -30,17 +35,28 @@ class StreamlitTests(unittest.TestCase):
         self.assertFalse(self.app.exception)
 
     @staticmethod
-    def complete(question, intent, slots, result, model, few_shot=False):
+    def complete(question, intent, slots, result, model, few_shot=False, *, prepared_context=None):
         return {"ok": True, "model": model, "actual_model": f"served/{model}",
                 "text": f"Answer from {model}", "prompt": "Fixture prompt", "latency_s": .05,
                 "in_tokens": None, "out_tokens": 7, "token_usage_available": False, "llm_called": True}
 
     def submit(self, question):
         self.app.chat_input[0].set_value(question).run()
+        self.wait_for_execution()
+
+    def wait_for_execution(self):
+        # AppTest has no frontend to trigger the Streamlit polling fragment.
+        deadline = monotonic() + 15
+        while self.state["busy"] and monotonic() < deadline:
+            self.app.run()
+        self.assertFalse(self.state["busy"])
         self.assertFalse(self.app.exception)
 
     def records(self):
         return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    def badges(self):
+        return [node.value for node in self.app.markdown if "-badge[" in node.value]
 
     @property
     def state(self):
@@ -48,6 +64,7 @@ class StreamlitTests(unittest.TestCase):
 
     def test_single_retrieval_cache_followup_and_model_history(self):
         self.submit(QUESTION)
+        self.assertEqual(self.badges(), [":blue-badge[LLM]"] * 2)
         self.retrieval.assert_called_once()
         self.assertEqual(self.answer.call_count, 2)
         for call in self.answer.call_args_list:
@@ -56,7 +73,7 @@ class StreamlitTests(unittest.TestCase):
         first = self.state["turns"][0]
         self.assertIn(f"served/{MODEL_A}", " ".join(item.value for item in self.app.caption))
         self.app.selectbox(key="chat_model_a").select(ALTERNATE_MODEL).run()
-        self.assertNotIn(ALTERNATE_MODEL, self.app.selectbox(key="chat_model_b").options)
+        self.assertNotIn(MODELS[ALTERNATE_MODEL][1], self.app.selectbox(key="chat_model_b").options)
         self.app.button(key=f'trace_{first["id"]}').click().run()
         self.app.button(key="toggle_inspector").click().run()
         self.app.button(key="nav_podium").click().run()
@@ -81,6 +98,7 @@ class StreamlitTests(unittest.TestCase):
         self.assertFalse(self.app.tabs)
         self.answer.assert_not_called()
         next(button for button in self.app.button if button.label.startswith("Michael Schumacher")).click().run()
+        self.wait_for_execution()
         self.assertFalse(self.app.exception)
         self.assertEqual(self.retrieval.call_args.args[1]["driver_id"], 30)
         self.assertIn("driver_id", self.records()[1]["debug"]["clarified_slots"])
@@ -148,7 +166,7 @@ class StreamlitTests(unittest.TestCase):
                 self.assertIsNone(self.retrieval.call_args.args[1]["driver_id"])
                 self.assertEqual(self.state["turns"][-1]["result"]["kind"], "answer")
 
-    def test_either_failure_displays_shared_fallback_and_preserves_provider_answers(self):
+    def test_only_failed_models_display_fallback(self):
         models = (MODEL_A, MODEL_B)
         for failed in ({0}, {1}, {0, 1}):
             with self.subTest(failed=failed):
@@ -162,14 +180,22 @@ class StreamlitTests(unittest.TestCase):
                 ]
                 self.submit(QUESTION)
                 self.assertEqual(self.answer.call_count, 2)
+                self.assertEqual(self.badges().count(":orange-badge[Fallback]"), len(failed))
+                self.assertEqual(self.badges().count(":blue-badge[LLM]"), 2 - len(failed))
                 markdown = [node.value for node in self.app.markdown]
                 cards = [value for value in markdown if value.startswith(("Retrieved facts:", "Answer from "))]
                 self.assertEqual(len(cards), 2)
-                self.assertEqual(cards[0], cards[1])
-                self.assertTrue(cards[0].startswith("Retrieved facts:"))
-                self.assertIn("Charles Leclerc", cards[0])
+                for index, card in enumerate(cards):
+                    if index in failed:
+                        self.assertTrue(card.startswith("Retrieved facts:"))
+                        self.assertIn("Charles Leclerc", card)
+                    else:
+                        self.assertEqual(card, f"Answer from {models[index]}")
                 self.assertNotIn("private provider error", markdown)
-                self.assertEqual([error.value for error in self.app.error], ["API connection error"] * len(failed))
+                errors = ["API connection error", "OpenRouter rate limit reached"]
+                self.assertFalse(self.app.error)
+                self.assertEqual([caption.value for caption in self.app.caption if caption.value in errors],
+                                 [errors[index] for index in sorted(failed)])
                 event = self.records()[-1]
                 self.assertTrue(event["display_fallback"])
                 self.assertEqual(list(event["display_answers"].values()), cards)
@@ -183,7 +209,7 @@ class StreamlitTests(unittest.TestCase):
         first = self.state["turns"][0]
         self.app.selectbox(key="chat_model_b").select("off").run()
         self.assertIsNone(self.state["models"]["model_b"])
-        self.assertIn(MODEL_B, self.app.selectbox(key="chat_model_a").options)
+        self.assertIn(MODELS[MODEL_B][1], self.app.selectbox(key="chat_model_a").options)
         self.app.button(key="nav_podium").click().run()
         self.app.button(key="nav_graph").click().run()
         self.assertEqual(self.app.selectbox(key="chat_model_b").value, "off")
@@ -207,19 +233,19 @@ class StreamlitTests(unittest.TestCase):
         self.assertEqual(self.answer.call_count, 5)
         self.assertEqual(sum(item.value.startswith("Model B ·") for item in self.app.caption), 2)
 
-    def test_selectors_only_offer_gemini_and_reset_hidden_selections(self):
-        self.state["models"].update(model_a="deepseek-flash", model_b="nemotron-30b")
-        self.state["prediction_model"] = "lfm-1.7b"
+    def test_selectors_offer_verified_free_models_and_reset_hidden_selections(self):
+        self.state["models"].update(model_a="deepseek-flash", model_b="gemma-26b")
+        self.state["prediction_model"] = "gemini-3.8-flash"
         self.app.run()
         self.assertFalse(self.app.exception)
         self.assertEqual(self.app.selectbox(key="chat_model_a").value, MODEL_A)
-        self.assertEqual(set(self.app.selectbox(key="chat_model_a").options), GEMINI_OPTIONS)
+        self.assertEqual(set(self.app.selectbox(key="chat_model_a").options), FREE_OPTIONS)
         self.assertEqual(self.app.selectbox(key="chat_model_b").value, "off")
         self.assertEqual(set(self.app.selectbox(key="chat_model_b").options),
-                         (GEMINI_OPTIONS - {MODEL_A}) | {"Off (Model A only)"})
+                         (FREE_OPTIONS - {MODEL_A}) | {"Off (Model A only)"})
         self.app.button(key="nav_podium").click().run()
         self.assertEqual(self.app.selectbox(key="prediction_model_widget").value, MODEL_A)
-        self.assertEqual(set(self.app.selectbox(key="prediction_model_widget").options), GEMINI_OPTIONS)
+        self.assertEqual(set(self.app.selectbox(key="prediction_model_widget").options), FREE_OPTIONS)
         self.answer.assert_not_called()
 
     def test_graph_and_raw_values_render_from_the_saved_turn(self):
@@ -270,6 +296,31 @@ class StreamlitTests(unittest.TestCase):
             shap.assert_not_called()
             self.assertEqual(self.records()[0]["kind"], "invalid")
 
+    def test_native_fallback_preserves_clarification_and_results(self):
+        with patch("ui.pit_stop.component._component", side_effect=RuntimeError):
+            self.submit("How many podiums did Schumacher get in 2001?")
+            self.assertTrue(self.state["race_control_disabled"])
+            self.app.button(key="native-pit-dismiss").click().run()
+            self.assertIsNotNone(self.state["pipeline"]["pending_clarification"])
+            next(button for button in self.app.button if button.label.startswith("Michael Schumacher")).click().run()
+            self.wait_for_execution()
+            self.assertEqual(self.state["turns"][-1]["loading"]["outcome"], "ready")
+
+    def test_prediction_badges_match_the_displayed_explanation(self):
+        self.submit("Predict Norris at the 2024 Miami Grand Prix from grid P5")
+        with patch("ui.prediction_state._verified_context", return_value=None), \
+                patch("ui.prediction_state._local_explanation", return_value=({}, None)), \
+                patch("ui.prediction_state.actual_finish", return_value=None), \
+                patch("ui.prediction_state.explain_prediction") as explain:
+            for ok, badge in [(True, ":blue-badge[LLM]"), (False, ":orange-badge[Fallback]")]:
+                with self.subTest(ok=ok):
+                    explain.return_value = {"ok": ok, "evidence_valid": True, "llm_called": True,
+                                            "text": "Prediction explanation text"}
+                    self.app.button(key="predict_podium").click().run()
+                    self.wait_for_execution()
+                    self.assertEqual(self.badges(), [badge])
+                    self.assertIn("Prediction explanation text", [node.value for node in self.app.markdown])
+
     def test_prediction_result_survives_navigation_until_an_input_changes(self):
         self.submit("Predict Norris at the 2024 Miami Grand Prix from grid P5")
         with patch("ui.prediction_state._local_explanation", return_value=({}, None)) as shap, \
@@ -277,10 +328,12 @@ class StreamlitTests(unittest.TestCase):
                       return_value={"evidence_valid": False, "text": "Invalid private evidence"}) as explain, \
                 patch("ui.prediction_state.actual_finish", return_value={"Position": 1}) as finish:
             self.app.button(key="predict_podium").click().run()
+            self.wait_for_execution()
             self.assertFalse(self.app.exception)
             self.assertEqual(len(self.app.metric), 3)
             self.assertTrue(any("A verified explanation is unavailable" in item.value for item in self.app.warning))
             self.assertFalse(any("Invalid private evidence" in item.value for item in self.app.markdown))
+            self.assertFalse(self.badges())
             self.app.button(key="nav_graph").click().run()
             self.app.button(key="nav_podium").click().run()
             self.assertEqual(len(self.app.metric), 3)

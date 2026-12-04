@@ -13,7 +13,7 @@ Pitwall combines a Formula 1 knowledge graph and two selectable LLMs with the sa
    if (-not (Test-Path .env)) { Copy-Item .env.example .env }
    ```
 
-   Keep an existing `.env` if already configured. In it, set `NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_PASSWORD` for the populated Milestone 2 graph. Set `NEO4J_DATABASE` only if a specific database is required. Set `GEMINI_API_KEY` for both views. Configure two distinct Gemini models using optional `MODEL_A` and `MODEL_B`. The app defaults to Gemini 3.5 Flash-Lite and Gemini 3.8 Flash. See [the model registry and contracts](INTEGRATION.md).
+   Keep an existing `.env` if already configured. In it, set `NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_PASSWORD` for the populated Milestone 2 graph. Set `NEO4J_DATABASE` only if a specific database is required. Set `GEMINI_API_KEY` for the default models and `OPENROUTER_API_KEY` to use OpenRouter. Optional `MODEL_A` and `MODEL_B` settings select distinct aliases from the Streamlit catalog. The defaults are Gemini 3.5 Flash-Lite and Gemini 2.5 Flash-Lite. Gemini 2.5 Flash-Lite requires prior Gemini 2.5 usage. See [the model registry and contracts](INTEGRATION.md).
 
 2. Keep `USE_STUBS_RETRIEVAL=0` and `USE_STUBS_LLM=0` for live chat. Set either to `1` only for deliberate testing. The app will display a chat test-mode banner. Prediction uses the frozen model and live integrations in either configuration.
 

@@ -23,6 +23,7 @@ import os
 
 from dotenv import load_dotenv
 
+from llm.prompts import retrieval_context
 from preprocessing.classifier import classify
 from preprocessing.entities import INTENTS, extract, find_entities, missing_for, slot_labels
 from preprocessing.intent_rules import topic_signal
@@ -96,7 +97,12 @@ def _normalise_answer(ans, result: dict, model_id: str) -> dict:
     return ans
 
 
-def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, debug: dict) -> dict:
+def _ignore_progress(stage, status):
+    pass
+
+
+def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, debug: dict,
+         progress=_ignore_progress) -> dict:
     """Steps 5-7: prediction hand-off, or template + two LLM answers."""
     labels = slot_labels(slots)
     if intent == "podium_prediction":
@@ -108,6 +114,7 @@ def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, 
                        trace={"intent": intent, "slots": slots, "slot_labels": labels, "result": None,
                               **debug})
 
+    progress("Retrieve", "active")
     try:
         result = run_template(intent, slots)
     except Exception as exc:                       # Neo4j paused / unreachable
@@ -122,26 +129,61 @@ def _run(intent: str, slots: dict, question: str, state: dict, old_cache: dict, 
         return _result("error", state, old_cache,
                        "The knowledge graph could not be reached right now. Please try again.",
                        debug=debug)
-    trace = {"intent": intent, "slots": slots, "slot_labels": labels, "result": result, **debug}
+    progress("Retrieve", "done")
+    progress("Analyze", "active")
+    trace = {"intent": intent, "slots": slots, "slot_labels": labels, "result": result,
+             "generation_question": question, **debug}
     if result.get("empty") or not result.get("rows"):
+        progress("Analyze", "done")
         return _result("empty", state, old_cache, EMPTY_REPLY, trace=trace, debug=debug)
+    try:
+        trace["answer_context"] = retrieval_context(question, intent, slots, result)
+    except (TypeError, ValueError, AttributeError):
+        trace["answer_context"] = None
+    progress("Analyze", "done" if trace["answer_context"] is not None else "failed")
 
     models = {"model_a": state.get("model_a") or DEFAULT_MODEL_A}
     model_b = state.get("model_b", DEFAULT_MODEL_B)
     if model_b is not None:
         models["model_b"] = model_b or DEFAULT_MODEL_B
-    few_shot = bool(state.get("few_shot", False))
-    answers = {}
-    for key, model_id in models.items():
-        try:
-            answers[key] = _normalise_answer(
-                answer(question, intent, slots, result, model_id, few_shot=few_shot), result, model_id)
-        except Exception:                          # answer() should not raise, but never crash
-            answers[key] = _fallback_answer(result, model_id)
+    answers = _generate(trace, models, bool(state.get("few_shot", False)), progress)
     return _result("answer", state, old_cache, None, answers=answers, trace=trace, debug=debug)
 
 
-def handle_message(text: str, state: dict) -> dict:
+def _generate(trace, models, few_shot, progress, existing=None):
+    """Generate only the requested answers using the original question and evidence."""
+    result = trace["result"]
+    if trace["answer_context"] is not None:
+        progress("Generate", "active")
+    responses = {}
+    for key, model_id in models.items():
+        try:
+            responses[key] = answer(trace["generation_question"], trace["intent"], trace["slots"],
+                                    result, model_id, few_shot=few_shot, prepared_context=trace["answer_context"])
+        except Exception:                          # answer() should not raise, but never crash
+            responses[key] = None
+    generated = all(isinstance(value, dict) and value.get("ok") and value.get("text")
+                    for value in responses.values())
+    progress("Generate", ("done" if generated else "failed") if trace["answer_context"] is not None else "skipped")
+    progress("Validate", "active")
+    answers = dict(existing or {})
+    for key, model_id in models.items():
+        try:
+            answers[key] = _normalise_answer(responses[key], result, model_id)
+        except Exception:
+            answers[key] = _fallback_answer(result, model_id)
+    progress("Validate", "done")
+    return answers
+
+
+def retry_answers(result, models, few_shot, progress=_ignore_progress):
+    """Reuse the original trace and keep already successful provider responses."""
+    failed = {key: models[key] for key, item in result["answers"].items() if not item["ok"]}
+    answers = _generate(result["trace"], failed, few_shot, progress, existing=result["answers"])
+    return {**result, "answers": answers}
+
+
+def handle_message(text: str, state: dict, *, progress=_ignore_progress) -> dict:
     """Process one user message. `state` is updated in place (cache, pending clarification).
 
     Set state["model_b"] to None to request only Model A.
@@ -149,6 +191,7 @@ def handle_message(text: str, state: dict) -> dict:
     Returns {"kind": answer | clarify | refusal | empty | prediction | error,
              "reply", "answers", "trace", "cache", "cache_labels", "changed_slots", "prefill", "debug"}
     """
+    progress("Understand", "active")
     for key, value in new_state().items():
         state.setdefault(key, value)
     if state["cache"] is None:
@@ -161,6 +204,7 @@ def handle_message(text: str, state: dict) -> dict:
     # ---- 0. answer to a clarifying question? -------------------------------------------
     pending = state.get("pending_clarification")
     if pending and topic_signal(text, found):
+        debug["clarification"] = "abandon"
         state["pending_clarification"] = None   # "what about tyres?" is not an answer: refuse below
         pending = None
     if pending:
@@ -191,7 +235,8 @@ def handle_message(text: str, state: dict) -> dict:
             question = f"{pending['question']} ({text})"
             state["last_question"] = pending["question"]
             debug.update(followup=False, classifier={"intent": intent, "method": "clarification"})
-            return _run(intent, slots, question, state, old_cache, debug)
+            progress("Understand", "done")
+            return _run(intent, slots, question, state, old_cache, debug, progress)
 
     # ---- 1. topics and years the graph does not hold ---------------------------------
     reason = topic_signal(text, found)
@@ -258,7 +303,8 @@ def handle_message(text: str, state: dict) -> dict:
         return _result("clarify", state, old_cache, reply, debug=debug)
 
     # ---- 5-7. prediction hand-off, or template + LLM answers ---------------------------
-    return _run(intent, slots, question, state, old_cache, debug)
+    progress("Understand", "done")
+    return _run(intent, slots, question, state, old_cache, debug, progress)
 
 
 if __name__ == "__main__":

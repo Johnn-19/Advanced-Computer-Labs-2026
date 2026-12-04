@@ -4,7 +4,8 @@ import streamlit as st
 
 from llm.explanation_prompts import feature_label
 from preprocessing.entities import get_index, slot_labels
-from ui.components import empty_panel, model_label, model_select, page_heading, persist_widget
+from ui.components import answer_badge, empty_panel, model_error, model_label, model_select, page_heading, persist_widget
+from ui.pit_stop.component import render_race_control, render_retry, render_summary
 from ui.prediction_state import DERIVED, SPEC, assemble_row, invalidate, new_scenario
 from ui.session import CHAT, queue_action, show_view
 from prediction.model import training_defaults
@@ -40,10 +41,11 @@ def _label(key):
 
 
 def prediction_sidebar(state):
-    st.subheader("Explanation model", anchor=False)
-    model_select("Model", state, "prediction_model", "prediction_model_widget")
-    st.checkbox("Use few-shot examples", value=state["few_shot"], key="prediction_few_shot",
-                on_change=persist_widget, args=(state, "few_shot", "prediction_few_shot"))
+    with st.container(key="sidebar-models", border=True, gap="small"):
+        st.subheader("Explanation model", anchor=False)
+        model_select("Model", state, "prediction_model", "prediction_model_widget")
+        st.checkbox("Use few-shot examples", value=state["few_shot"], key="prediction_few_shot",
+                    on_change=persist_widget, args=(state, "few_shot", "prediction_few_shot"))
 
 
 def _edit_field(scenario, field, key, advanced):
@@ -54,7 +56,7 @@ def _edit_field(scenario, field, key, advanced):
     invalidate(scenario)
 
 
-def _field(scenario, name, *, advanced=False):
+def _field(scenario, name, *, advanced=False, disabled=False):
     spec = SPEC["grid_pos"] if name == "grid" else SPEC[name]
     label, kind = _label(name), spec["input"]
     minimum = 0 if name == "grid" else spec["min"]
@@ -80,13 +82,13 @@ def _field(scenario, name, *, advanced=False):
             st.selectbox(label, (0, 1), index=None if value is None else int(value),
                          format_func=lambda answer: "Yes" if answer else "No",
                          placeholder="Automatic" if advanced else "Select Yes or No",
-                         help=f"{help_text} {guidance}", key=key, on_change=_edit_field,
+                         help=f"{help_text} {guidance}", key=key, disabled=disabled, on_change=_edit_field,
                          args=(scenario, name, key, advanced))
         else:
             st.number_input(label, value=None if value is None else (int(value) if kind == "int" else float(value)),
                             step=1 if kind == "int" else 0.01, format="%d" if kind == "int" else "%.9g",
                             placeholder="Automatic" if advanced else "Enter a value", help=help_text, key=key,
-                            on_change=_edit_field, args=(scenario, name, key, advanced))
+                            disabled=disabled, on_change=_edit_field, args=(scenario, name, key, advanced))
         if source in SOURCES and source != "user":
             st.caption(SOURCES[source])
         if kind != "bool":
@@ -104,6 +106,7 @@ def _change_context(state, field, key):
 
 def _context_picker(state, scenario):
     ids = scenario["ids"]
+    busy = state["busy"]
     index = get_index()
     names = slot_labels({**(scenario["context"] or {}), **ids})
     with st.expander("Historical driver and race", expanded=bool(ids)):
@@ -114,13 +117,13 @@ def _context_picker(state, scenario):
             key = f'history_driver_{scenario["revision"]}'
             st.selectbox("Driver", options, index=options.index(ids["driver_id"]) if "driver_id" in ids else None,
                          placeholder="Choose a driver", key=key, format_func=index.driver_name,
-                         on_change=_change_context, args=(state, "driver_id", key))
+                         disabled=busy, on_change=_change_context, args=(state, "driver_id", key))
         with race:
             options = sorted(index.races, key=index.race_label, reverse=True)
             key = f'history_race_{scenario["revision"]}'
             st.selectbox("Race", options, index=options.index(ids["race_id"]) if "race_id" in ids else None,
                          placeholder="Choose a Grand Prix", key=key, format_func=index.race_label,
-                         on_change=_change_context, args=(state, "race_id", key))
+                         disabled=busy, on_change=_change_context, args=(state, "race_id", key))
         if "constructor" in names:
             st.text(f'Constructor · {names["constructor"]}')
         if scenario["context"]:
@@ -128,7 +131,7 @@ def _context_picker(state, scenario):
         if scenario["source"].get("field_size") == "computed":
             st.caption("The archive infers field size from grid and qualifying records. "
                        "Use the announced field size when entry records are incomplete.")
-        st.button("Load historical pre-race inputs", disabled=not {"driver_id", "race_id"} <= ids.keys(),
+        st.button("Load historical pre-race inputs", disabled=busy or not {"driver_id", "race_id"} <= ids.keys(),
                   on_click=queue_action, args=(state, "history"))
 
 
@@ -137,7 +140,7 @@ def _enable_defaults(scenario, key):
     invalidate(scenario)
 
 
-def _derived_fields(scenario):
+def _derived_fields(scenario, *, disabled):
     defaults = {}
     if scenario["allow_defaults"]:
         try:
@@ -158,16 +161,18 @@ def _derived_fields(scenario):
         st.caption("Leave a value blank for automatic derivation. Overrides must agree with the source inputs.")
         for name in DERIVED:
             if name != "has_quali":  # The availability widget edits this model flag directly.
-                _field(scenario, name, advanced=True)
+                _field(scenario, name, advanced=True, disabled=disabled)
 
 
 def _input_panel(state, scenario):
+    busy = state["busy"]
     with st.container(border=True, key="prediction-form"):
         st.subheader("Pre-race feature input", anchor=False)
         if question := scenario["question"]:
             with st.container(key="handoff-note"):
                 st.caption("Pre-filled from chat")
                 st.text(question)
+                render_summary(scenario.get("handoff_loading"))
         st.caption("Gray fields are editable training defaults. Computed values come from the archive or fields you enter.")
         _context_picker(state, scenario)
         for title, fields in GROUPS.items():
@@ -177,13 +182,13 @@ def _input_panel(state, scenario):
                     columns = st.columns(2, gap="small")
                     for column, field in zip(columns, fields[index:index + 2]):
                         with column:
-                            _field(scenario, field)
+                            _field(scenario, field, disabled=busy)
                 if title == "Qualifying":
                     key = f'qualifying_defaults_{scenario["revision"]}'
                     st.checkbox("Use training defaults for unavailable qualifying inputs",
-                                value=scenario["allow_defaults"], key=key, on_change=_enable_defaults,
+                                value=scenario["allow_defaults"], key=key, disabled=busy, on_change=_enable_defaults,
                                 args=(scenario, key))
-        _derived_fields(scenario)
+        _derived_fields(scenario, disabled=busy)
         if scenario["notice"]:
             st.warning(scenario["notice"])
         if scenario["errors"]:
@@ -192,17 +197,21 @@ def _input_panel(state, scenario):
                 for error in scenario["errors"]:
                     st.text(error)
         with st.container(horizontal=True, horizontal_alignment="right"):
-            st.button("Reset", key="reset_prediction", on_click=queue_action, args=(state, "reset"))
-            st.button("Predict podium", key="predict_podium", type="primary", on_click=queue_action,
+            st.button("Reset", key="reset_prediction", disabled=busy, on_click=queue_action, args=(state, "reset"))
+            st.button("Predict podium", key="predict_podium", type="primary", disabled=busy, on_click=queue_action,
                       args=(state, "prediction"))
         if scenario["result"]:
             st.markdown("[View prediction results](#prediction-results)")
 
 
-def _score_panel(result):
+def _score_panel(result, loading=None, *, busy=False):
     with st.container(border=True, key="prediction-summary"):
+        if busy:
+            empty_panel("Processing prediction…", "Results will appear here.")
+            return
         if not result:
             empty_panel("Prediction results", "Run a prediction to see the probability, class and historical finish.")
+            render_summary(loading)
             return
         prediction = result["prediction"]
         st.subheader("Prediction results", anchor="prediction-results")
@@ -215,6 +224,7 @@ def _score_panel(result):
         finish = f"P{position}" if position is not None else (actual.get("Position_Text") or "Unavailable")
         st.metric("Actual historical finish", finish)
         st.caption("Historical record for the selected driver and race.")
+        render_summary(loading)
 
 
 def _explanation_panels(result):
@@ -235,14 +245,17 @@ def _explanation_panels(result):
             else:
                 st.warning("Local SHAP is unavailable for this prediction.")
         with narrative, st.container(border=True, key="llm-explanation"):
-            st.subheader("LLM explanation", anchor=False)
+            st.subheader("Prediction explanation", anchor=False)
             answer = result["explanation"]
-            st.caption(model_label(answer or {}, result["model_id"]))
+            with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+                st.caption(model_label(answer or {}, result["model_id"]), width="content")
+                if answer and answer.get("evidence_valid"):
+                    answer_badge(answer)
             if not answer or not answer.get("evidence_valid"):
                 st.warning("A verified explanation is unavailable for this prediction.")
             else:
                 if not answer["ok"]:
-                    st.error("API connection error")
+                    st.caption(model_error(answer, result["model_id"]))
                 st.markdown(answer["text"])
             if result["evidence"] and result["evidence"].get("graph_error"):
                 st.caption("Pre-race graph facts are unavailable.")
@@ -250,6 +263,7 @@ def _explanation_panels(result):
 
 def render_prediction(state):
     scenario = state["prediction"]
+    busy = state["busy"]
     with st.container(key="prediction-heading"):
         heading, back = st.columns([4, 1], vertical_alignment="center")
         with heading:
@@ -262,6 +276,9 @@ def render_prediction(state):
         with form:
             _input_panel(state, scenario)
         with summary:
-            _score_panel(scenario["result"])
-    if scenario["result"]:
+            render_race_control(state, "prediction")
+            _score_panel(scenario["result"], scenario.get("loading"), busy=busy)
+            if scenario.get("loading") and scenario["loading"]["outcome"] in {"partial", "error"}:
+                render_retry(state, "prediction", "Retry prediction details" if scenario["result"] else "Retry prediction")
+    if scenario["result"] and not busy:
         _explanation_panels(scenario["result"])

@@ -9,7 +9,9 @@ from llm.client import MODELS
 
 STYLES = Path(__file__).with_name("styles.css")
 MODEL_OFF = "off"
-GEMINI_CHOICES = tuple(alias for alias, (provider, _) in MODELS.items() if provider == "gemini")
+# Free routes that passed both a live completion and a grounded-answer call.
+MODEL_CHOICES = ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "nemotron-super-vl", "nemotron-30b",
+                 "nemotron-ultra", "nemotron-nano-omni", "flint-1.1", "lfm-1.7b")
 SLOT_KEYS = {
     "driver": {"driver_id"}, "driver 2": {"driver2_id"}, "constructor": {"constructor_id"},
     "circuit": {"circuit_id"}, "race": {"race_id", "race_name"},
@@ -40,12 +42,28 @@ def model_label(answer, requested):
     return answer.get("actual_model") or model_id(requested)
 
 
+def answer_badge(answer):
+    if not answer["ok"]:
+        st.badge("Fallback", color="orange")
+    elif answer.get("llm_called") is False:
+        st.badge("Test stub", color="gray")
+    else:
+        st.badge("LLM", color="blue")
+
+
+def model_error(answer, requested):
+    if answer.get("error_code") == "http_429":
+        provider, _ = MODELS.get(requested, (None, None))
+        return "OpenRouter rate limit reached" if provider == "openrouter" else "Model rate limit reached"
+    return "API connection error"
+
+
 def persist_widget(target, field, widget_key):
     target[field] = st.session_state[widget_key]
 
 
 def model_select(label, target, field, key, *, exclude=None, allow_off=False):
-    options = [alias for alias in GEMINI_CHOICES if alias != exclude]
+    options = [alias for alias in MODEL_CHOICES if alias != exclude]
     if allow_off:
         options.insert(0, MODEL_OFF)
 

@@ -1,0 +1,26 @@
+<section class="pit-dock" aria-label="Pit stop request status" tabindex="-1" hidden>
+  <div class="pit" data-state="arrival">
+    <!-- PIT_SCENE -->
+    <div class="pit-radio">
+      <div class="pit-wave" aria-hidden="true">
+        <i style="--h:8px;--d:0s"></i><i style="--h:15px;--d:-.09s"></i>
+        <i style="--h:22px;--d:-.18s"></i><i style="--h:11px;--d:-.27s"></i>
+        <i style="--h:19px;--d:-.36s"></i><i style="--h:7px;--d:-.45s"></i>
+      </div>
+      <div class="pit-radio-message" role="status" aria-label="Team radio" aria-atomic="true"></div>
+    </div>
+    <div class="pit-clarify" hidden>
+      <b>Awaiting instructions</b>
+      <p id="pit-clarification-question"></p>
+      <div class="reply-options"></div>
+      <form>
+        <label class="sr-only" for="pit-clarification-input">Your clarification</label>
+        <input id="pit-clarification-input" aria-describedby="pit-clarification-question"
+               autocomplete="off" required maxlength="4000" placeholder="Type your clarification…">
+        <button type="submit" class="btn primary">Continue</button>
+      </form>
+      <div class="pit-actions"><button type="button" class="btn" data-action="dismiss">Return to conversation</button></div>
+    </div>
+    <p class="pit-note" hidden></p>
+  </div>
+</section>

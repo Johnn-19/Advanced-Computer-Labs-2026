@@ -8,8 +8,8 @@ borderColor = "#E1E5EB"
 showWidgetBorder = true
 
 [theme.sidebar]
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F6F9"
+backgroundColor = "#EDF1F5"
+secondaryBackgroundColor = "#FFFFFF"
 
 [client]
 toolbarMode = "minimal"

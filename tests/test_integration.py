@@ -1,7 +1,7 @@
 """Exercise John's real routing functions without Neo4j, model downloads or API calls.
 
 Set ACL2_JOHN_PIPELINE to a read-only copy of pipeline.py before merging, or
-run normally from the merged repository. Only the four named functions are
+run normally from the merged repository. Only the routing functions are
 compiled, so this test does not require importing preprocessing dependencies.
 """
 import ast
@@ -10,6 +10,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 from llm.client import answer, LLMClient
+from llm.prompts import retrieval_context
 from test_llm_client import KEYS, response
 from test_contracts import RESULT, SLOTS, QUESTION
 
@@ -20,11 +21,12 @@ class JohnRoutingTests(unittest.TestCase):
     def setUp(self):
         tree=ast.parse(SOURCE.read_text(encoding='utf-8'))
         names={'_result','_fallback_answer','_normalise_answer','_run'}
-        functions=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in names]
-        self.assertEqual({n.name for n in functions},names)
+        functions=[n for n in tree.body if isinstance(n,ast.FunctionDef)
+                   and n.name in names | {'_generate', '_ignore_progress'}]
+        self.assertTrue(names.issubset(n.name for n in functions))
         self.retrieval=Mock(return_value=RESULT)
         self.answer=Mock(side_effect=answer)
-        env={'run_template':self.retrieval,'answer':self.answer,
+        env={'run_template':self.retrieval,'answer':self.answer,'retrieval_context':retrieval_context,
              'slot_labels':lambda slots:{},'changed_slots':lambda a,b:[],
              'EMPTY_REPLY':'The knowledge graph has no data for that question',
              'API_ERROR':'API connection error','DEFAULT_MODEL_A':'nemotron-30b','DEFAULT_MODEL_B':'gemini-3.5-flash-lite'}

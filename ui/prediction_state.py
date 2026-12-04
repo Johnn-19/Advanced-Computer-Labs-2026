@@ -63,7 +63,7 @@ def chat_scenario(question, prefill, debug):
 
 
 def invalidate(scenario):
-    scenario.update(result=None, errors=[], notice=None)
+    scenario.update(result=None, errors=[], notice=None, loading=None)
 
 
 def _historical_features(ids):
@@ -185,9 +185,20 @@ def _local_explanation(row, context):
                 plt.close(number)
 
 
-def _score(scenario, model_id, few_shot, event):
+def prepare_prediction(scenario):
     defaults = training_defaults() if scenario["allow_defaults"] or scenario["inputs"].get("has_quali") == 0 else {}
-    row, source, errors = assemble_row(scenario, defaults)
+    return assemble_row(scenario, defaults)
+
+
+def _ignore_progress(stage, status):
+    pass
+
+
+def _score(scenario, model_id, few_shot, event, progress, prepared):
+    progress("Inputs", "active")
+    if isinstance(prepared, Exception):
+        raise prepared
+    row, source, errors = prepared if prepared is not None else prepare_prediction(scenario)
     event.update(row=row, provenance=source, errors=errors)
     if errors:
         scenario["errors"] = errors
@@ -195,57 +206,89 @@ def _score(scenario, model_id, few_shot, event):
 
     row = {feature: float(row[feature]) for feature in load_model()["features"]}
     event["row"] = row
+    progress("Inputs", "done")
+    progress("Predict", "active")
     prediction = predict(row)
     event["prediction"] = prediction
     if prediction["errors"]:
         scenario["errors"] = prediction["errors"]
         event["errors"] = prediction["errors"]
         return
+    progress("Predict", "done")
 
+    progress("SHAP", "active")
     context = _verified_context(scenario)
     scenario["context"] = context
     result = {"prediction": prediction, "row": row, "source": source, "context": context,
-              "model_id": model_id, "evidence": None, "image": None, "explanation": None,
+              "model_id": model_id, "few_shot": few_shot, "evidence": None, "image": None, "explanation": None,
               "actual": None, "stages": {}}
-    event.update(context=context, stages=result["stages"])
-    try:
-        result["evidence"], result["image"] = _local_explanation(row, context)
-    except Exception as exc:
-        log.warning("SHAP generation failed (%s).", type(exc).__name__)
-        result["stages"]["shap"] = type(exc).__name__
-    if result["evidence"] is not None:
+    scenario["result"] = result
+    _finish_score(scenario, result, few_shot, event, progress, shap=True, explain=True, finish=True)
+
+
+def _finish_score(scenario, result, few_shot, event, progress, *, shap, explain, finish):
+    row, context = result["row"], result["context"]
+    failures = result["stages"]
+    event.update(context=context, stages=failures)
+    if shap:
+        progress("SHAP", "active")
+        failures.pop("shap", None)
+        result["explanation"] = None
         try:
-            result["explanation"] = explain_prediction(
-                row, prediction, result["evidence"], model_id, few_shot=few_shot,
-                race_date=context["race_date"] if context else None)
+            result["evidence"], result["image"] = _local_explanation(row, context)
         except Exception as exc:
-            log.warning("Prediction explanation failed (%s).", type(exc).__name__)
-            result["stages"]["explanation"] = type(exc).__name__
+            log.warning("SHAP generation failed (%s).", type(exc).__name__)
+            failures["shap"] = type(exc).__name__
+        progress("SHAP", "failed" if "shap" in failures else "done")
+    if result["evidence"] is not None:
         event["evidence"] = result["evidence"]
-        event["explanation"] = answer_metadata(result["explanation"], model_id)
-        if result["explanation"] is not None and not result["explanation"]["evidence_valid"]:
-            result.update(evidence=None, image=None)
-            result["stages"]["shap"] = "invalid_prediction_evidence"
+        if explain:
+            progress("Explain", "active")
+            failures.pop("explanation", None)
+            try:
+                result["explanation"] = explain_prediction(
+                    row, result["prediction"], result["evidence"], result["model_id"], few_shot=few_shot,
+                    race_date=context["race_date"] if context else None)
+            except Exception as exc:
+                log.warning("Prediction explanation failed (%s).", type(exc).__name__)
+                failures["explanation"] = type(exc).__name__
+            explanation = result["explanation"]
+            if explanation is not None and not explanation["evidence_valid"]:
+                result.update(evidence=None, image=None)
+                failures["shap"] = "invalid_prediction_evidence"
+                progress("SHAP", "failed")
+            failed = not explanation or not explanation.get("ok") or not explanation["evidence_valid"]
+            progress("Explain", "failed" if failed else "done")
+        event["explanation"] = answer_metadata(result["explanation"], result["model_id"])
     else:
         event["skipped_stages"]["explanation"] = "shap_unavailable"
+        progress("Explain", "skipped")
     # Actual finish is queried only after the score and explanation have been assembled.
+    progress("Finalize", "active")
     ids = scenario["ids"]
     if ids.get("race_id") is not None and ids.get("driver_id") is not None:
-        try:
-            result["actual"] = actual_finish(ids["race_id"], ids["driver_id"])
-        except Exception as exc:
-            log.warning("Historical finish lookup failed (%s).", type(exc).__name__)
-            result["stages"]["actual_finish"] = type(exc).__name__
+        if finish:
+            failures.pop("actual_finish", None)
+            try:
+                result["actual"] = actual_finish(ids["race_id"], ids["driver_id"])
+            except Exception as exc:
+                log.warning("Historical finish lookup failed (%s).", type(exc).__name__)
+                failures["actual_finish"] = type(exc).__name__
     else:
         event["skipped_stages"]["actual_finish"] = "no_driver_and_race"
     event.update(actual_finish=result["actual"], kind="scored")
     scenario["result"] = result
+    progress("Finalize", "failed" if "actual_finish" in failures else "done")
 
 
-def submit_prediction(state):
+def submit_prediction(state, *, progress=_ignore_progress, prepared=None, retry=False):
     scenario = state["prediction"]
-    invalidate(scenario)
+    previous = scenario["result"] if retry else None
+    if previous is None:
+        invalidate(scenario)
     model_id, few_shot = state["prediction_model"], state["few_shot"]
+    if previous is not None:
+        model_id, few_shot = previous["model_id"], previous.get("few_shot", few_shot)
     event = {"event": "prediction", "session_id": state["id"], "turn_id": uuid4().hex,
              "kind": "invalid", "model": model_id, "prompt_strategy": "few_shot" if few_shot else "zero_shot",
              "inputs": dict(scenario["inputs"]), "overrides": dict(scenario["overrides"]),
@@ -254,7 +297,15 @@ def submit_prediction(state):
              "context": None, "prediction": None, "explanation": None,
              "skipped_stages": {}, "errors": []}
     try:
-        _score(scenario, model_id, few_shot, event)
+        if previous is None:
+            _score(scenario, model_id, few_shot, event, progress, prepared)
+        else:
+            failures = previous["stages"]
+            shap = "shap" in failures
+            explain = shap or not (previous["explanation"] or {}).get("ok")
+            event.update(row=previous["row"], provenance=previous["source"], prediction=previous["prediction"])
+            _finish_score(scenario, previous, few_shot, event, progress,
+                          shap=shap, explain=explain, finish="actual_finish" in failures)
     except Exception as exc:
         log.warning("Prediction failed (%s).", type(exc).__name__)
         scenario["errors"] = ["The saved model could not return a prediction. Please try again."]

@@ -87,7 +87,7 @@ def verify_route(question, turns, expected):
     state.update(MODELS)
     answered = []
 
-    def inspect(question, intent, slots, result, model_id, *, few_shot):
+    def inspect(question, intent, slots, result, model_id, *, few_shot, prepared_context=None):
         answered.append(deepcopy((question, intent, slots, result, few_shot)))
         return {"ok": True, "text": "Answer spy", "model": model_id, "llm_called": False}
 

@@ -6,6 +6,7 @@ import streamlit as st
 
 from ui.components import empty_panel, slot_provenance
 from ui.graph_visualizer import render_graph
+from ui.race_control import STAGE_LABELS
 from ui.turn_logging import json_value
 
 
@@ -31,9 +32,16 @@ def _result_summary(result):
             _table(rows)
 
 
-def render_inspector(state):
+def _render_inspector(state):
     with st.container(key="inspector", border=True):
         st.subheader("Retrieval inspector", anchor=False)
+        job = state.get("loading")
+        if job and job.workflow == "chat" and (job.running or job.state == "error" or job.state == "refusal"):
+            st.caption(job.title)
+            for name, status in job.stages.items():
+                st.text(f"{name} · {STAGE_LABELS[status]}")
+            if job.running:
+                return
         match = next(((number, turn) for number, turn in enumerate(state["turns"], 1)
                       if turn["id"] == state["trace_id"] and turn["result"]["kind"] == "answer"), None)
         if not match:
@@ -83,3 +91,9 @@ def render_inspector(state):
             st.json(json_value(result["rows"]), expanded=1)
             st.caption("Retrieval metadata")
             st.json(json_value({key: result.get(key) for key in ("template", "scope", "empty")}))
+
+
+def render_inspector(state):
+    job = state.get("loading")
+    interval = .25 if job and job.workflow == "chat" and job.running else None
+    st.fragment(_render_inspector, run_every=interval)(state)

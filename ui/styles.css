@@ -1,28 +1,72 @@
 .stMainBlockContainer {
     max-width: 104rem;
-    padding: 3.3rem 1.65rem 2rem;
+    padding: .5rem 1.65rem 2rem;
+}
+
+/* Leave the native sidebar control usable when the sidebar is collapsed. */
+[data-testid="stHeader"] {
+    background: transparent;
+    pointer-events: none;
+}
+
+[data-testid="stHeader"] :is(button, a) {
+    pointer-events: auto;
 }
 
 [data-testid="stSidebarContent"] {
     border-right: 1px solid #e1e5eb;
+    display: flex;
+    flex-direction: column;
 }
 
 [data-testid="stSidebarUserContent"] {
-    padding-inline: 1.1rem;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    margin-top: 0;
+    padding: 0 1.1rem .75rem;
 }
 
-.st-key-pitwall-header {
-    padding: .85rem 1.05rem;
-    border: 1px solid #e1e5eb;
-    border-radius: .8rem;
-    background: #fff;
+[data-testid="stSidebarUserContent"] > div {
+    width: 100%;
+    min-height: 0;
+}
+
+[data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"],
+[data-testid="stLayoutWrapper"]:has(> .st-key-pitwall-sidebar),
+.st-key-pitwall-sidebar {
+    height: 100%;
+    min-height: 0;
+}
+
+.st-key-pitwall-sidebar.stVerticalBlock {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: .65rem;
+}
+
+.st-key-pitwall-sidebar > [data-testid="stLayoutWrapper"]:has(> .st-key-sidebar-controls),
+.st-key-pitwall-sidebar > [data-testid="stLayoutWrapper"]:has(> .st-key-sidebar-cache) {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.st-key-pitwall-sidebar > [data-testid="stLayoutWrapper"]:has(> .st-key-sidebar-controls) {
+    height: 100%;
+}
+
+.st-key-pitwall-sidebar > [data-testid="stLayoutWrapper"]:has(> .st-key-sidebar-cache) {
+    max-height: 32dvh;
+}
+
+.stApp:has([data-testid="stExpandSidebarButton"]) .stMainBlockContainer {
+    padding-top: 3.25rem;
 }
 
 .pitwall-brand {
     display: flex;
     align-items: center;
     gap: .7rem;
-    min-width: 12rem;
     color: #202838;
 }
 
@@ -31,6 +75,7 @@
     place-items: center;
     width: 2.45rem;
     height: 2.45rem;
+    flex-shrink: 0;
     border-radius: .55rem;
     color: #fff;
     background: #d52c25;
@@ -55,24 +100,56 @@
     font-size: .76rem;
 }
 
+.st-key-pitwall-nav {
+    padding-bottom: .75rem;
+    border-bottom: 1px solid #d6dee7;
+}
+
 .st-key-pitwall-nav button {
-    min-height: 2.4rem;
-    border-color: transparent;
+    justify-content: flex-start;
+    min-height: 2.5rem;
+    padding-inline: .75rem;
+    border: 1px solid transparent;
     background: transparent;
-    color: #4c596d;
+    color: #35465c;
+}
+
+.st-key-pitwall-nav button [data-testid="stMarkdownContainer"] {
+    text-align: left;
+}
+
+.st-key-sidebar-models {
+    padding: .85rem;
+    background: #f8fafc;
+    border-radius: .65rem;
+}
+
+.st-key-sidebar-models h3 {
+    padding: 0;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.st-key-sidebar-models [data-testid="stWidgetLabel"] p,
+.st-key-sidebar-models [data-testid="stCheckbox"] p {
+    font-size: .875rem;
+}
+
+.st-key-pitwall-nav button:hover {
+    background: #e2e8ef;
+    color: #243042;
 }
 
 .st-key-pitwall-nav button[kind="primary"] {
+    border-color: #f1d4d2;
     background: #fbeceb;
-    color: #b3211b;
+    color: #a7231d;
 }
 
-.st-key-chat-heading,
 .st-key-prediction-heading {
     margin-top: .65rem;
 }
 
-.st-key-chat-heading h1,
 .st-key-prediction-heading h1 {
     font-size: clamp(1.65rem, 2.5vw, 2rem);
     letter-spacing: -.036em;
@@ -91,7 +168,7 @@
     min-width: 0;
 }
 
-.st-key-conversation h3,
+.st-key-conversation-heading h1,
 .st-key-inspector h3,
 .st-key-prediction-form h3,
 .st-key-prediction-summary h3,
@@ -101,8 +178,40 @@
     padding: 0;
 }
 
+.st-key-conversation {
+    padding: clamp(1.15rem, 2vw, 1.65rem);
+}
+
+.st-key-conversation-heading [data-testid="stMarkdownContainer"] {
+    margin-bottom: 0;
+}
+
+.st-key-conversation-heading [data-testid="stMarkdownContainer"] p {
+    margin: .25rem 0 0;
+    color: #5c687a;
+    font-size: .75rem;
+    line-height: 1.4;
+}
+
+.st-key-toggle_inspector button {
+    min-height: 2.1rem;
+    padding: .28rem .62rem;
+    border: 1px solid #e1e5eb;
+    border-radius: .45rem;
+    background: #f6f8fa;
+    color: #48566b;
+    font-size: .75rem;
+    white-space: nowrap;
+}
+
+.st-key-toggle_inspector button:hover {
+    border-color: #c6d0dc;
+    background: #edf1f5;
+    color: #243042;
+}
+
 .st-key-conversation-messages {
-    padding: .8rem .25rem;
+    padding: 1.1rem clamp(.7rem, 1.6vw, 1rem);
     border-block: 1px solid #edf0f3;
     background: #fff;
 }
@@ -229,9 +338,7 @@
 }
 
 @media (max-width: 48rem) {
-    .stMainBlockContainer { padding: 3.35rem .75rem 1.25rem; }
-    .st-key-pitwall-header { padding: .65rem .75rem; }
-    .st-key-pitwall-nav button { padding-inline: .45rem; }
+    .stMainBlockContainer { padding: .5rem .75rem 1.25rem; }
     .st-key-conversation > [data-testid="stLayoutWrapper"]:has(> .st-key-conversation-messages),
     .st-key-conversation-messages { max-height: 31vh; }
 
